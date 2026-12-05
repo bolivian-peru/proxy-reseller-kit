@@ -141,8 +141,8 @@ function HowItWorks({ classNames }: { classNames: PoolPortalClassNames }): JSX.E
         <li>
           <span className="psx-docs-step-num">3</span>
           <div>
-            <strong>Tunnel.</strong> Mobile traffic flows through a ProxySmart-managed
-            modem; peer traffic flows through a relay to a participating SDK device.
+            <strong>Tunnel.</strong> Mobile traffic flows through one of our carrier
+            modems; peer traffic flows through a relay to a participating SDK device.
             Use the supported IP-class and network filters for your requirements;
             the peer pool name alone does not guarantee residential-only exits.
           </div>

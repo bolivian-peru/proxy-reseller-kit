@@ -80,7 +80,7 @@ For human-readable depth: [`packages/sdk/README.md`](./packages/sdk/README.md), 
 
 Traditional proxy resale means buying modem hardware, juggling SIM plans, running a farm, and wiring in a developer. Every price hike from your supplier eats your margin.
 
-The [Proxies.sx Pool Gateway](https://client.proxies.sx/pool-proxy) takes care of the infrastructure — you get a single endpoint (`gw.proxies.sx:7000`), wholesale pricing with volume tiers, and a per-customer sub-key system (`pak_*` by default, or [your own prefix](docs/WHITE-LABEL.md#custom-key-prefix)). Live pricing: see [client.proxies.sx](https://client.proxies.sx) or [api.proxies.sx/v1/x402/pricing](https://api.proxies.sx/v1/x402/pricing).
+The [Proxies.sx Pool Gateway](https://client.proxies.sx/pool-proxy) takes care of the infrastructure — you get a single endpoint (`gw.proxies.sx:7000`), wholesale pricing with volume tiers, and a per-customer sub-key system (`pak_*` by default, or [your own prefix](docs/WHITE-LABEL.md#custom-key-prefix)). Live pricing: see [client.proxies.sx](https://client.proxies.sx) or [api.proxies.sx/v1/pricing](https://api.proxies.sx/v1/pricing).
 
 ### Pricing at a glance
 
@@ -94,7 +94,7 @@ One balance covers every country. The price per GB depends on the exit country's
 
 - Balance is bought at $4/GB; a Plus country uses it 2.67x slower and a Standard country 5.33x slower, which is how the lower prices apply.
 - Volume discounts per single order: -10% from 25 GB, -20% from 50 GB, -30% from 100 GB, -40% from 250 GB. They follow the size of one purchase, not a monthly total.
-- Resellers prepaying 1 TB or more get volume pricing from $0.50/GB on the residential pool, by quote (contact us with countries and monthly volume). Carrier-modem traffic stays on the list tiers; dedicated modems are priced per day/week/month.
+- Resellers prepaying 1 TB or more get volume pricing from $0.50/GB on the peer pool, by quote (contact us with countries and monthly volume). Carrier-modem traffic stays on the list tiers; dedicated modems are priced per day/week/month.
 - Pool keys can count their cap in balance GB (`capMode: 'balance'`), burnt at the rate your own account pays: one key, any country, and you sell one GB at your own price.
 - Reseller accounts opened from 16 November 2026 pay one rate in every country (each GB of traffic burns 1 GB of balance wherever it exits), so for them `capMode: 'balance'` counts the same as `'raw'`. Reseller accounts opened earlier keep the tier table above unless we change it for the account; the per-key usage split shows which applies (a flat account's traffic is all tier 1). See the [workspace guide](docs/POOL-PROXY-WORKSPACE.md#raw-allowance-weighted-account-balance-and-your-retail-price).
 - Mail: the gateway refuses mail ports. A pool key can be allowed to reach ports 465 and 587 (authenticated submission through the customer's own mailbox provider) once mail ports are enabled for your reseller account by Proxies.sx (not automatic): set `unlockedPorts` per key. Carrier-modem routes only, bounded connections, off by default, port 25 never, and you answer for what your customer sends. See [SKILL.md](SKILL.md#mail-ports-465--587--off-by-default-per-key).
@@ -178,8 +178,8 @@ A whole dedicated modem with unlimited traffic is a different product, a Private
 
 **Programmatic quality tier (v0.9.0+).** For a modem-only product you can
 self-provision without a Private Pool, mint a `pak_` key with
-`qualityTier: 'safe'` — the gateway then routes that key across production
-ProxySmart modems only (rewriting any `-peer-`/`-any-` request back to `-mbl-`).
+`qualityTier: 'safe'` — the gateway then routes that key across our
+carrier modems only (rewriting any `-peer-`/`-any-` request back to `-mbl-`).
 Pair it with the `<PrivatePoolPanel>` React component to ship a branded Private
 Pool dashboard in one drop-in. See
 [`@proxies-sx/pool-sdk`](./packages/sdk/README.md#private-pool--quality-tier-v090)
@@ -485,7 +485,7 @@ Details: [SDK README](./packages/sdk/README.md). Time-bounded credits via `expir
 
 ### Not on JavaScript? You can still integrate
 
-The SDK is a thin wrapper around a public REST API. **Any language with an HTTP client works** — PHP, Python, Ruby, Go, Rust, Elixir, even bash + curl.
+The SDK is a small wrapper around a public REST API. **Any language with an HTTP client works** — PHP, Python, Ruby, Go, Rust, Elixir, even bash + curl.
 
 ```bash
 # Mint a pak_ key for a customer (with optional 60-day expiry)
@@ -495,11 +495,11 @@ curl -X POST https://api.proxies.sx/v1/reseller/pool-keys \
   -d '{
     "label": "customer:alice",
     "trafficCapGB": 10,
-    "expiresAt": "2026-08-30T00:00:00Z"
+    "expiresAt": "2027-03-01T00:00:00Z"
   }'
 
 # → { "id": "...", "key": "pak_...", "trafficCapGB": 10,
-#     "expiresAt": "2026-08-30T00:00:00.000Z", "isExpired": false, ... }
+#     "expiresAt": "2027-03-01T00:00:00.000Z", "isExpired": false, ... }
 ```
 
 The proxy URL is just plain HTTP Basic auth — works with any HTTP/SOCKS5 client in any language:
@@ -698,7 +698,7 @@ A: You need a Proxies.sx reseller API key to mint `pak_` sub-keys. Sign up at [c
 **Q: What's my cost structure?**
 A: You pay Proxies.sx wholesale (current rates + volume tiers in your [client.proxies.sx](https://client.proxies.sx) dashboard). You set your retail price. Typical markups on resold mobile proxies are 2–5×. Stripe takes 2.9% + 30¢ per transaction on top.
 
-Larger resellers can negotiate custom wholesale pricing. The published country-tier prices ($0.75 / $1.50 / $4.00 per GB) and volume tiers are the self-serve list rates (live in `GET /v1/gateway/pool/stock` → `pricing`); from 1 TB prepaid we quote from $0.50/GB on the residential pool; your wholesale rate is per agreement and is not published by any endpoint. If you are moving serious volume or want committed pricing, contact us.
+Larger resellers can negotiate custom wholesale pricing. The published country-tier prices ($0.75 / $1.50 / $4.00 per GB) and volume tiers are the self-serve list rates (live in `GET /v1/gateway/pool/stock` → `pricing`); from 1 TB prepaid we quote from $0.50/GB on the peer pool; your wholesale rate is per agreement and is not published by any endpoint. If you are moving serious volume or want committed pricing, contact us.
 
 **Q: Can I fork and re-brand without attribution?**
 A: Yes — MIT license. Do whatever you want. No attribution required.

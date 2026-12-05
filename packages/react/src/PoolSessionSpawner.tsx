@@ -255,11 +255,11 @@ const FAILOVER_HINTS: Record<FailoverPolicy, string> = {
 const IP_TYPE_HINTS: Record<string, string> = {
   '': 'No class filter — routes on every verified and unclassified endpoint (the largest pool).',
   mobile:
-    'Hard filter: endpoints reported as mobile; this does not verify physical SIM use. Mobile depth is thinner than residential — check the country count above before committing.',
+    'Hard filter: endpoints reported as mobile; this does not verify physical SIM use. Mobile depth is lower than residential — check the country count above before committing.',
   residential:
     'Hard filter: only home / ISP IPs. These hold an exit IP far longer than mobile does, so this is the pairing for sticky held-IP workflows.',
   datacenter:
-    'Hard filter: only hosting IPs. Very few peers are datacenter, so expect thin stock in most countries.',
+    'Hard filter: only hosting IPs. Few peers are datacenter, so expect fewer endpoints than other classes.',
 };
 
 const SESSION_HINTS: Record<SessionType, string> = {
@@ -288,7 +288,7 @@ const TTL_PRESETS: { value: number; label: string }[] = [
  * How much routable stock a country has for the selected pool.
  *
  * Thresholds differ per pool because the pools differ: 15 carrier modems is a
- * genuinely well-stocked country, while 15 peers is thin — peers churn. Same
+ * genuinely well-stocked country, while 15 peers is low — peers churn. Same
  * bands as the `client.proxies.sx` country picker, so a reseller's customer
  * sees the same verdict our own customers see.
  *
@@ -299,7 +299,7 @@ export type StockDepth = 'strong' | 'limited' | 'thin' | 'none';
 const DEPTH_LABELS: Record<StockDepth, string> = {
   strong: 'Strong',
   limited: 'Limited',
-  thin: 'Thin',
+  thin: 'Low',
   none: 'None',
 };
 
@@ -404,7 +404,7 @@ export function slugifyDsl(value: string): string {
  * Build a single proxy URL for one spawned row. Same DSL as
  * `client.proxies.sx/pool-proxy`.
  *
- * This is a thin wrapper around `buildProxyUrl` from `@proxies-sx/pool-sdk`,
+ * This is a small wrapper around `buildProxyUrl` from `@proxies-sx/pool-sdk`,
  * which that package documents as the reference implementation of the emission
  * contract: *"any wrapper that builds a proxy URL must produce the same token
  * string for the same inputs"*. The only thing added here is deriving the sid
@@ -822,13 +822,13 @@ export function PoolSessionSpawner(props: PoolSessionSpawnerProps): JSX.Element 
               )}
               {(depth === 'thin' || depth === 'limited') && (
                 <span className="psx-spawner-hint psx-spawner-hint-warn">
-                  Thin stock: the gateway may reuse the same few exits, and there is
+                  Low depth: the gateway may reuse the same few exits, and there is
                   little to fail over to if one drops. A country marked Strong is steadier.
                 </span>
               )}
               <span className="psx-spawner-legend">
                 Stock depth for the selected pool — Strong: deep, failover has room ·
-                Limited: few spares · Thin: little to fall back on. Counts are live
+                Limited: few spares · Low: little to fall back on. Counts are live
                 routable endpoints, never IPs.
               </span>
             </>

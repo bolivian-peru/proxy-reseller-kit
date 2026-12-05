@@ -139,12 +139,12 @@ The component is strictly UI — it knows nothing about `api.proxies.sx`. Your A
 The two props are coupled, and getting it wrong produces credentials that fail
 100% of the time with no client-side error. The generated username is
 `psx_<you>-<pool>-<country>-…`, so the country list has to be a list of
-countries **that pool actually has stock in**:
+countries **that pool actually routes**:
 
 - `pool="mbl"` (default) — carrier modems in exactly **6** countries:
-  `us`, `gb`, `fr`, `nl`, `pl`, `ge`. Adding anything else mints a username the
-  gateway cannot fill. The classic trap is `de`: `mbl-de` has **no stock** and
-  always fails, and `ge` is **Georgia**, not Germany.
+  `us`, `gb`, `fr`, `nl`, `pl`, `ge`. Adding any other country mints a username the
+  `mbl` pool does not route; for `de` (Germany) use `pool="peer"`, and `ge` is
+  **Georgia**, not Germany.
 - `pool="peer"` — the flagship network, country coverage varies with live stock. This is the setting
   to change when you want a wide country list; widening `countries` on its own
   leaves the pool token at `mbl` and every extra country breaks.

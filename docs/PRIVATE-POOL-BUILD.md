@@ -72,7 +72,7 @@ your build. Design for it:
 ### `qualityTier: 'safe'` is your real premium tier
 
 `'safe'` is server-enforced: the gateway rewrites any `peer-*` request on that
-key to `mbl-*`, so the customer only ever routes over production ProxySmart
+key to `mbl-*`, so the customer only ever routes over our carrier
 modems. That is a genuine, verifiable quality guarantee — the closest analogue
 to "dedicated modems" available through the reseller API, and worth a real price
 premium.

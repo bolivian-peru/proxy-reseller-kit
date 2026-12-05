@@ -2,7 +2,9 @@
 
 All notable changes to this package are documented here.
 
-## Unreleased
+## 0.15.1 — 2026-12-05
+
+- No supplier platform name in `<PoolDocsPanel>`; the stock-depth label for the lowest band reads "Low" (the `StockDepth` value stays `'thin'`); the README `pool`/`countries` note says which countries the `mbl` pool routes instead of naming a country without stock.
 
 Synced against the live platform (backend r146 `6bc9aa43`, gateway `ca2c21543`) on 5 December 2026.
 

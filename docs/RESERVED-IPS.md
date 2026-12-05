@@ -169,7 +169,7 @@ Two independent controls, easy to confuse:
 
 Both change the *device*, and therefore the exit IP. Neither performs a
 carrier-level IP reset on a peer device: peers do not expose one. For a modem,
-a true carrier IP reset is a separate ProxySmart action, not this route.
+a true carrier IP reset is a separate modem action, not this route.
 
 The `-rot-sticky` token inside the credential is unrelated to either — it is
 gateway routing behaviour, and the lease pin already pins harder than sticky

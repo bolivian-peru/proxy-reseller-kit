@@ -11,11 +11,11 @@
  * For the live list, call {@link ProxiesClient.pool.getStock}.
  */
 export type KnownCountry =
-  // mbl (production ProxySmart modem) countries — the supportive starter tier:
+  // mbl (carrier modem) countries — the supportive starter tier:
   | 'us' | 'gb' | 'fr' | 'nl' | 'pl' | 'ge'
   // Additional codes seen in live `getStock()` snapshots. peer — the flagship
   // network — spans ~80+ countries; these are a sampling (incl. de / es, which
-  // are peer-only: they have NO mbl stock):
+  // are peer-only: the mbl pool does not route them):
   | 'de' | 'es' | 'ch' | 'pa' | 'am';
 
 /**
@@ -65,7 +65,7 @@ export type Country = KnownCountry | (string & {});
  *   session reuse, same exclusion from connect-phase re-selection. It does NOT
  *   mean "a fresh TCP connection picks a different modem" and it does NOT mean
  *   "a new IP per request". A true carrier-IP reset is a separate, explicit
- *   `/rotate` action (a ProxySmart airplane-mode toggle) that peers do not
+ *   `/rotate` action (a modem airplane-mode toggle) that peers do not
  *   support at all. Prefer `sticky` in new code — `hard` exists for
  *   credentials already in customers' hands.
  *
@@ -92,7 +92,7 @@ export type RotationMode =
 
 /**
  * Pool the customer's traffic routes through.
- * - `mbl`  — Production ProxySmart **mobile modems** (real 4G/5G carrier IPs, monitored quality).
+ * - `mbl`  — Our carrier **mobile modems** (real 4G/5G carrier IPs, monitored quality).
  * - `peer` — The **community SDK network**: real devices sharing bandwidth. Mixed IP
  *            types — mostly **mobile + residential home/ISP** (NOT "residential only").
  * - `any`  — Best available across both pools (mobile modems first, peers as fallback).
@@ -262,7 +262,7 @@ export interface PoolKeyOperation {
  * Quality tier — the **Private Pool** primitive.
  * - `'standard'` (default): routes across production modems **and** peer devices,
  *   modem-preferred, with automatic mbl→peer failover. The general Pool Gateway tier.
- * - `'safe'`: routes ONLY production ProxySmart modems — a dedicated, modem-grade
+ * - `'safe'`: routes ONLY our carrier modems — a dedicated, modem-grade
  *   allocation. Pass this to sell a customer an isolated, higher-SLA **Private Pool**.
  *   The gateway rewrites any `-peer-`/`-any-` request on a safe key back to `-mbl-`.
  */
@@ -719,7 +719,7 @@ export interface BuildProxyUrlOpts {
    * What it does: the gateway applies a hard minimum IP-stability floor
    * (`ipStabilityScore >= 40`) and weights stability more heavily during
    * selection, so you land on the calmest modem available rather than merely a
-   * healthy one. Because it narrows the candidate set, a thin country may
+   * healthy one. Because it narrows the candidate set, a country with few matching endpoints may
    * return "no endpoint" where a non-strict request would have succeeded.
    *
    * **Only honored under `rotation: 'sticky'` or `'hard'`** — the gateway gates

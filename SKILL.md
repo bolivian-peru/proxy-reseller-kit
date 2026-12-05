@@ -513,7 +513,7 @@ try {
 
 ## PATH D — Direct REST API (PHP / Python / Go / Ruby / any language)
 
-Use when the user's backend is **not JavaScript**. The SDK is a thin wrapper around a public REST API — anyone with an HTTP client can integrate.
+Use when the user's backend is **not JavaScript**. The SDK is a small wrapper around a public REST API — anyone with an HTTP client can integrate.
 
 **Auth:** `X-API-Key: psx_...` header on every request.
 

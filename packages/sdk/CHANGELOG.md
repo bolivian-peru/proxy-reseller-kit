@@ -5,7 +5,9 @@ All notable changes to this package are documented here. The format is based on
 semver from 0.3.0 onwards (the public surface is everything exported from
 `dist/index.d.ts`).
 
-## Unreleased
+## 0.15.1 — 2026-12-05
+
+- Docs: no supplier platform name in the README or JSDoc (`'safe'` keys route over our carrier modems); the Germany note says the `mbl` pool serves us, gb, fr, nl, pl and ge (use `peer` for `de`); the Swagger UIs are not public (403); pricing link is `GET /v1/pricing`; the carrier-stock example no longer states a country count.
 
 - Docs only: synced against the live platform (backend r146 `6bc9aa43`, gateway `ca2c21543`) on 5 December 2026.
   No SDK runtime change (one JSDoc correction, below). In [the DSL reference](../../docs/USERNAME-DSL.md): per-account defaults are 2,000 concurrent
@@ -129,7 +131,7 @@ breaking ones on a 0.x line.
 ## 0.9.0 — Private Pool quality tier (Jul 2026)
 
 - **`qualityTier` on `poolKeys.create` / `poolKeys.update`** — mint or switch a key
-  between `'safe'` (dedicated ProxySmart modems only — the Private Pool primitive,
+  between `'safe'` (dedicated carrier modems only — the Private Pool primitive,
   gateway rewrites any `-peer-`/`-any-` request back to `-mbl-`) and `'standard'`
   (default; modems + verified peers, modem-preferred with auto-failover). The
   backend already accepted this on `/reseller/pool-keys`; the SDK now types it so
