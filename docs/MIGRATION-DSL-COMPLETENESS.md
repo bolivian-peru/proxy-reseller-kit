@@ -9,7 +9,7 @@
 > exact tag.
 
 **TL;DR — one line can now throw where it previously didn't.** If you pass
-`pin`, read [Breaking: `pin.id` is validated](#breaking-pinid-is-validated).
+`pin`, read [Breaking: `pin.id` is validated](#breaking--pinid-is-validated).
 Everything else is additive.
 
 ---
@@ -131,10 +131,12 @@ Two facts that were never documented anywhere and now are:
 - **TTL is immutable for a live session.** Changing `-ttl-` on an existing
   `sid` does nothing until that row expires, because the gateway re-applies the
   *stored* TTL on every touch. Use a new `sid` to apply a new TTL immediately.
-- **Reserved IPs are offline-substitutable by default.** A leased device that
-  goes offline is replaced with unreserved shared stock and returns `200`
-  unless the lease was acquired with `failover: 'strict'`. See
-  [`RESERVED-IPS.md`](./RESERVED-IPS.md).
+- **Reserved IPs refuse when their device is offline.** (Corrected
+  5 December 2026: this line used to say a leased device that goes offline is
+  replaced with unreserved shared stock unless the lease is `strict`. The
+  gateway has not done that for a `-pin-lease-` since August 2026.) The line is refused while
+  the device is offline, and after a few minutes the platform moves the lease
+  to a fresh device unless it is `strict`. See [`RESERVED-IPS.md`](./RESERVED-IPS.md).
 
 ---
 

@@ -203,8 +203,12 @@ export function useIncidents(
 export type LeaseRotationMode = 'off' | 'auto5' | 'auto10' | 'auto20' | 'auto60';
 
 /**
- * Failover scope stored on a lease — where the gateway may re-pick when the
- * held device is offline. Only `strict` refuses to substitute.
+ * Failover scope stored on a lease. The gateway never serves a lease from
+ * other stock: while the held device is offline its requests are refused.
+ * After a few minutes offline the platform moves the lease to a fresh device
+ * in the lease's own country (same carrier for `samecarrier`), except for
+ * `strict`, which waits for the original device. `any` and `samenode` are
+ * legacy values that move like `samecountry`.
  *
  * @since 0.12.0
  */
@@ -240,6 +244,13 @@ export interface PoolLease {
   /** Full unauthenticated rotation URL, or `null`. Treat as a credential. */
   rotateUrl: string | null;
   lastRotatedAt: string | null;
+  /**
+   * The latest automatic move of this lease to a fresh device (its device was
+   * offline or lost), or `null` when it never moved. `at` is an ISO timestamp,
+   * `reason` a short code such as `offline`. Optional: platforms before backend
+   * r132 (28 November 2026) do not send it.
+   */
+  lastFailover?: { at: string; reason: string | null } | null;
   /** Earliest time the next `rotate` is accepted (per-lease cooldown + hourly budget), or `null`. */
   nextRotationEligibleAt?: string | null;
   /** `true` only when the device is online AND still held by this lease. */

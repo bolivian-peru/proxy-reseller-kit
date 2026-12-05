@@ -207,6 +207,28 @@ describe('carrier source hooks', () => {
     expect(fetcher.mock.calls.some(([url]) => String(url) === `/api/pool/stock/carriers?country=us&pool=${scope}`)).toBe(true);
   });
 
+  it('says an offline reservation is refused and moves, never that it uses shared stock', async () => {
+    const lease = (leaseId: string, failover: 'samecountry' | 'strict') => ({
+      leaseId, country: 'US', ipType: 'mobile', carrier: 'Example Mobile', failover, idleTtlSec: 86400,
+      rotateCount: 0, rotationMode: 'off', rotationToken: null, rotateUrl: null, lastRotatedAt: null,
+      deviceOnline: false, lastSeenActiveAt: null, lastFailover: null,
+    });
+    globalThis.fetch = vi.fn(async (input: string | URL) => {
+      const url = new URL(String(input), 'https://fixture.test');
+      if (url.pathname.endsWith('/leases')) {
+        return new Response(JSON.stringify({ enabled: true, maxLeases: 10, poolHeld: 2, held: 2,
+          leases: [lease('l0000000001', 'samecountry'), lease('l0000000002', 'strict')],
+          gateway: { proxyUsername: 'psx_fixture', poolToken: 'mbl', countries: ['us'], host: 'fixture.test' } }));
+      }
+      if (url.searchParams.get('country') !== 'us') return countryRequired();
+      return new Response(JSON.stringify({ country: 'us', total: 3, other: 0, carriers: [] }));
+    }) as typeof fetch;
+    render(<PrivatePoolPanel pak="fixture" proxyUsername="psx_fixture" apiRoute="/api/pool" />);
+    expect(await screen.findByText(/Offline — requests refused; moves to a fresh device in a few minutes/)).toBeInTheDocument();
+    expect(screen.getByText(/Offline — requests refused until this device returns/)).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/served from shared stock|ordinary pool stock/);
+  });
+
   it('keeps a missing private provider and sends its original reservation only after recovery', async () => {
     const writes: unknown[] = [];
     globalThis.fetch = vi.fn(async (input: string | URL, init?: RequestInit) => {

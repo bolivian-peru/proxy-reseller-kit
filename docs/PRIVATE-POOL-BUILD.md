@@ -309,7 +309,7 @@ owner, not your customers. Your `psx_` API key can call those routes, and
 `createPoolApiHandlers({ privatePool })` in `@proxies-sx/pool-portal-react`
 wraps them with the per-customer scoping the platform cannot do (which lease
 belongs to which of your customers is your database's knowledge). Full
-semantics, including the offline-substitution caveat:
+semantics, including what happens when a leased device goes offline:
 [`RESERVED-IPS.md`](./RESERVED-IPS.md).
 
 What you cannot do is mint a lease under a self-serve `pak_` from this guide:

@@ -2,6 +2,20 @@
 
 All notable changes to this package are documented here.
 
+## Unreleased
+
+Synced against the live platform (backend r146 `6bc9aa43`, gateway `ca2c21543`) on 5 December 2026.
+
+- **`<PrivatePoolPanel>`** no longer tells customers that an offline reservation is served from shared stock.
+  The gateway has refused `-pin-lease-` requests on an offline device, rather than substituting, since August
+  2026; the platform then moves the lease to a fresh device after a few minutes unless it is `strict`. The
+  failover hints, the note under the list and the offline status line now say that, and `strict` is labelled
+  "Never switch". `any` and `samenode` are described as legacy values that move like `samecountry`.
+- **`PoolLease.lastFailover`** (`{ at, reason } | null`, optional): the latest automatic move of a lease, which
+  the platform returns since backend r132 (28 November 2026). `createPoolApiHandlers` already forwarded it; it
+  is now typed and covered by a test.
+- `PrivatePoolPanelProps.pak` JSDoc: a lease pin under another key is refused, not routed onto shared stock.
+
 ## 0.15.0 — conservative session and quota handling (4 November 2026)
 
 - Forward caller operation tokens through regeneration and preserve successful provider results when an audit callback fails.

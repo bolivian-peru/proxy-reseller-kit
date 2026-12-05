@@ -18,10 +18,14 @@ the public Coinbase facilitator does that.
 >
 > The facilitator request/response shapes here (`{ payment }` on the wire,
 > `{ valid, payment: { payer, amount, network, recipient } }` back, `/settle`
-> returning `{ txHash }`) are traced from the platform's own facilitator client,
-> `src/x402/x402-facilitator.service.ts` — the same code path that runs
-> `api.proxies.sx/v1/x402/proxy` in production. The `poolKeys.create` half is
-> traced from `@proxies-sx/pool-sdk` and the platform's pool-keys controller.
+> returning `{ txHash }`) were traced from the platform's own facilitator
+> client, `src/x402/x402-facilitator.service.ts`, as it ran before 30 November
+> 2026. The platform has since removed that client (backend r137): its own
+> x402 routes take USDC only as an on-chain transfer proven by its transaction
+> hash (Base) or signature (Solana), and refuse a signed, unbroadcast payload. Nothing on the platform
+> exercises these facilitator shapes any more, so check them against your
+> facilitator's current documentation. The `poolKeys.create` half is traced
+> from `@proxies-sx/pool-sdk` and the platform's pool-keys controller.
 >
 > **What is not verified:** this exact handler has not been executed end-to-end
 > against a live facilitator as written here. Facilitator request shapes also
@@ -317,6 +321,10 @@ one testnet payment before you point real agents at it.
 
 - The platform's own x402 endpoint: `https://agents.proxies.sx` (`/.well-known/x402.json`
   for the public discovery doc, `https://api.proxies.sx/v1/x402/proxy` for the live endpoint).
+  The account-less pool route (`https://api.proxies.sx/v1/x402/pool?tier=mbl|peer&traffic=<GB>`)
+  has also carried a Stripe card challenge (`WWW-Authenticate: Payment`, MPP) beside the USDC
+  `accepts` since 3 December 2026; those pool 402s omit the `PAYMENT-REQUIRED` header. Proxies.sx
+  lists the card rail as not yet verified: pay in USDC.
 - The published x402 SDK packages — `@proxies-sx/x402-core`, `@proxies-sx/x402-hono`,
   `@proxies-sx/x402-solana` — for hand-rolled Express/Hono/Fastify integrations.
 - The [x402 protocol spec](https://x402.org).
