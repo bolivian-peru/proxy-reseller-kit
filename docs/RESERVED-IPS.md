@@ -5,7 +5,9 @@
 A **Reserved IP** is a lease on one specific device. While the lease is live,
 that device is held for a single customer: the gateway refuses to serve it to
 anyone else, and the customer's credential keeps pointing at it even after the
-device is rotated underneath them.
+device is rotated underneath them. One caveat as deployed: releasing or rotating
+a lease does not close sockets that are already open, so a connection the
+previous holder opened can keep using the device until it closes.
 
 This is the strongest IP-hold the platform offers short of dedicated hardware.
 It is the answer to "sticky isn't sticky enough" — see
@@ -81,10 +83,12 @@ platform rather than in the gateway:
   therefore a new IP. The lease list shows the move in `lastFailover`
   (`{ at, reason }`, the latest move; `reason` is for example `offline`). If no
   replacement is free, a lease on an offline device keeps waiting, and a lease
-  whose device is gone for good ends (`E_LEASE_ENDED`).
+  whose hold on the device is lost (the device left the network) ends
+  (`E_LEASE_ENDED`).
 - **`strict`** ("Never switch"): the lease is never moved automatically. It
-  waits for its own device, and ends if that device is gone for good. Manual
-  and token rotation still work.
+  waits while its device is offline, but if the hold on that device is lost for
+  about three minutes (the device left the network) the lease ends. Manual and
+  token rotation still work.
 
 ```jsonc
 POST /v1/private-pool/:poolId/leases
@@ -119,7 +123,7 @@ scoped to the calling user's own pool. Traced to
 | Method | Path | Purpose |
 |---|---|---|
 | `GET` | `/:poolId/leases` | List this pool's reserved IPs. Each row carries `lastFailover` (`{ at, reason }` of the latest automatic move, or `null`) since backend r132, 28 November 2026 |
-| `POST` | `/:poolId/leases` | Acquire one. Body: `country`, `ipType?`, `source?` (`mbl` carrier modems, `peer`, or `any`), `carrier?`, `asn?` (peers only), `city?`, `state?` (peers only: modems carry no city or state), `idleTtlSec?`, `failover?` |
+| `POST` | `/:poolId/leases` | Acquire one. Body: `country`, `ipType?`, `source?` (`mbl` carrier modems, `peer`, or `any`), `carrier?`, `asn?` (peers only), `city?`, `state?` (match only a device whose location is proven stable; the gateway's own `-city-` / `-state-` routing matches peers only), `idleTtlSec?`, `failover?` |
 | `POST` | `/leases/:leaseId/rotate` | Move the lease to a different device in the same country, now |
 | `POST` | `/leases/:leaseId/extend` | Change the idle keep-window |
 | `DELETE` | `/leases/:leaseId` | Release back to the pool |

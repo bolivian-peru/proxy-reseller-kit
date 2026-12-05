@@ -37,7 +37,7 @@ a provider contract.
 | **[`docs/POOL-PROXY-WORKSPACE.md`](./docs/POOL-PROXY-WORKSPACE.md)** | Build the shared-pool customer page in your own style: live country/tier selection, targeting, saved settings, actual protocol tests and scoped sessions. |
 | **[`docs/USERNAME-DSL.md`](./docs/USERNAME-DSL.md)** | **The complete proxy-username grammar — all 15 tokens, hard vs soft, and what each does when nothing matches.** Start here for anything routing-related. |
 | [`docs/RESERVED-IPS.md`](./docs/RESERVED-IPS.md) | Exclusively leased devices: lifecycle, what happens when a leased device goes offline, how to resell it |
-| [`docs/PRIVATE-POOL.md`](./docs/PRIVATE-POOL.md) | Reserved / committed capacity as a premium tier |
+| [`docs/PRIVATE-POOL.md`](./docs/PRIVATE-POOL.md) | Scoped credentials and Reserved IPs as a premium tier |
 | [`docs/PRIVATE-POOL-BUILD.md`](./docs/PRIVATE-POOL-BUILD.md) | **Re-create the Private Pool page + system in your own app** — build guide, and exactly which guarantees the gateway enforces vs. which are yours to honour |
 | [`docs/MIGRATION-DSL-COMPLETENESS.md`](./docs/MIGRATION-DSL-COMPLETENESS.md) | Upgrading an existing integration + every documentation correction |
 | [`docs/TWO-SIDED-DASHBOARD.md`](./docs/TWO-SIDED-DASHBOARD.md) | Admin-side vs customer-side architecture |
@@ -148,7 +148,7 @@ The reseller kit exposes the pool toggle in `<PoolSessionSpawner>`; `<PoolPortal
 **Since then (gateway `fc3a1db05`, 26 November, through `ca2c21543`, live since 4 December 2026).**
 
 - Two new refusal codes, both 502 with a `Retry-After` that starts at 30 s: `E_LEASE_ENDED` (the Reserved IP a `-pin-lease-` names is released or ended; this used to be `E_NO_STOCK_COUNTRY`) and `E_SESSION_EXIT_GONE` (a `-failover-strict` or `-failover-samenode` session whose device is offline or off sale; a new `-sid-` gets another device). White-label names: `reservation_ended`, `session_exit_gone`.
-- Either port serves either protocol: the first byte decides, so an HTTP request on `:7001` or a SOCKS5 handshake on `:7000` is served. `E_WRONG_PORT` remains only for other protocols, such as SOCKS4.
+- Either port serves either protocol: the first byte decides, so an HTTP request on `:7001` or a SOCKS5 handshake on `:7000` is served. `E_WRONG_PORT` remains only for other protocols on `:7000`, such as SOCKS4; `:7001` closes those without a code.
 - Per-account defaults are 2,000 concurrent connections and 5,000 sessions. One credential may hold 32 of its own connections on one modem through a held session or a pin; past that, `429 E_RATE_LIMITED_CONN` asks for more `-sid-` values (a rotating session moves to another modem instead).
 - Exits rated low on IP reputation (block lists, hosting ranges) were taken off sale on 13 November 2026. Stock counts show only what is on sale.
 

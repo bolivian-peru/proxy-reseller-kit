@@ -218,7 +218,7 @@ const FAILOVER_OPTS: { value: LeaseFailover; label: string; hint: string }[] = [
   {
     value: 'strict',
     label: 'Never switch',
-    hint: 'If the held device goes offline, requests on it are refused and the reservation waits for that exact device. You can still rotate it yourself.',
+    hint: 'If the held device goes offline, requests on it are refused and the reservation waits for that exact device (if the device leaves the network for a few minutes, the reservation ends). You can still rotate it yourself.',
   },
 ];
 

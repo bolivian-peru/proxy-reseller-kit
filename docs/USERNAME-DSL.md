@@ -6,8 +6,9 @@
 > endpoint selector (`redis/endpoint-pool.ts`), and the selection script
 > (`redis/lua/select-endpoint.lua`) of the gateway build that is live
 > (release `ca2c21543`, live since 2026-12-04; re-checked 2026-12-05). The
-> parser itself has not changed since `d2e9f99e`; the error codes, limits,
-> port handling and session behaviour below follow the newer release.
+> parser itself last changed on 2026-11-14 (`-parse-strict`, the corrections
+> header and the aliases below); the error codes, limits, port handling and
+> session behaviour below follow the newer release.
 
 For the complete customer page, live selection and pricing presentation, use
 [the Pool Proxy workspace guide](POOL-PROXY-WORKSPACE.md). Binding ownership and
@@ -249,7 +250,7 @@ gateway (`ca2c21543`):
   the CONNECT, or a peer its relay reports as gone (503) or that does not open
   the tunnel in time (504), is replaced by another device that matches the same
   route, and the sid keeps the new one. `-pin-`, `-failover-strict`,
-  `-failover-samenode` and Reserved-IP leases never move; they refuse instead.
+  `-failover-samenode` and Reserved-IP leases are not re-pinned this way.
 - **The peer goes off sale.** An existing session keeps a peer that is no longer
   listed but is still online, verified and healthy for up to 30 minutes. New
   sessions only take listed devices.
@@ -323,8 +324,8 @@ into a credential the customer keeps; after a rotation that string quietly
 routes onto hardware the lease no longer reserves.
 
 **Device ids are not a product.** Proxies.sx does not publish device ids or hand
-out lists of them, and no API offers them for picking. They are internal and
-change when hardware reconnects. A `device` pin also falls back to another
+out lists of them, and no API offers them for picking: they are internal
+hardware identifiers. A `device` pin also falls back to another
 device whenever the named one is offline (see below), so pinning sessions to
 ids does not keep them apart. To give a customer specific devices of their own,
 reserve them: [`RESERVED-IPS.md`](./RESERVED-IPS.md).
@@ -463,10 +464,10 @@ fails SOCKS authentication.
 | `E_RATE_LIMITED_CONN` | 429 | Over the concurrent-connection ceiling — **2,000 per account** by default (all your keys share it; raised per account on request). Also sent when one credential holds 32 of its own connections on one modem through a held session or a pin (see [sticky](#1-sticky-pins-the-modem-not-the-ip)). |
 | `E_SESSION_LIMIT` | 429 | Over the concurrent-session ceiling — **5,000 per account** by default (set per account for some resellers), shared by every `-sid-` across all your keys. |
 | `E_GATEWAY_CAPACITY` | 503 | The gateway's shared socket ceiling, not your account's — retry shortly. |
-| `E_WRONG_PORT` | 400 | The client spoke neither HTTP nor SOCKS5 (for example SOCKS4). Since gateway `fc3a1db05` (26 November 2026) both ports take both protocols: the first byte decides, so an HTTP request on 7001 or a SOCKS5 handshake on 7000 is served, not refused. |
+| `E_WRONG_PORT` | 400 | Sent on port 7000 when the client spoke neither HTTP nor SOCKS5 (for example a SOCKS4 handshake); on 7001 such a connection is closed without a code. Since gateway `fc3a1db05` (26 November 2026) both ports take both protocols: the first byte decides, so an HTTP request on 7001 or a SOCKS5 handshake on 7000 is served, not refused. |
 | `E_NO_STOCK_COUNTRY` | 502 | Nothing online matched the filters. The message names your filters; the only alternative it suggests is the peer pool for an `mbl` route outside US, GB, FR, NL, PL, GE (`use the peer pool: -peer-<cc>`). A `-pin-` whose device is offline answers "The pinned device is offline or outside the requested pool/country right now.", and one whose device another credential holds answers "The pinned device is held by another credential or is full. …". |
 | `E_LEASE_ENDED` | 502 | The Reserved IP lease a `-pin-lease-` names is released or has ended: "This Reserved IP lease is released or unknown. Remove the -pin-lease- token, or reserve again in Private Pool and copy the new connection line." Before gateway `fc3a1db05` this case was `E_NO_STOCK_COUNTRY`. |
-| `E_SESSION_EXIT_GONE` | 502 | A never-switch session (`-failover-strict` or `-failover-samenode`) whose device is offline or off sale. The session keeps waiting for that device; a new `-sid-` value gets another one. |
+| `E_SESSION_EXIT_GONE` | 502 | A never-switch session (`-failover-strict`, or `-failover-samenode` when no other device on the same relay matches) whose device is offline or off sale. A `-failover-strict` session keeps its device and is refused until it returns; a new `-sid-` value gets another one. |
 | `E_POOL_BUSY` | 503 | Matching endpoints exist but every one is at its connection capacity — retry in about 2 s. Only while that gateway policy is on; otherwise the same case is `E_NO_STOCK_COUNTRY`. |
 | `E_UPSTREAM_REFUSED` | 590–599 | The peer or modem refused the HTTPS `CONNECT` before the tunnel opened; nothing was forwarded or billed — retry. |
 | `E_STOCK_DEGRADED` | 502 | Endpoint selected, then went away mid-request. |
@@ -481,10 +482,14 @@ the same refusals carry neutral names in an `X-Proxy-Error` header instead.
 
 The two 407s that are not about the password also say why in the HTTP status
 line, which most Python and Node clients print even when they never show the
-body. To a pool key (your customer's `pak_`) it reads
+body. To a key with the default `pak_` prefix it reads
 `407 E_BALANCE_EXHAUSTED no traffic remaining on this account` or
-`407 E_CAP_EXCEEDED traffic limit of this key reached`; neither names
-Proxies.sx or a top-up address.
+`407 E_CAP_EXCEEDED traffic limit of this key reached`, naming neither
+Proxies.sx nor a top-up address. A key with a
+[custom prefix](./WHITE-LABEL.md#custom-key-prefix) currently gets the
+account text on `gw.proxies.sx` instead (`no traffic left - top up at
+client.proxies.sx`, `this access key reached its GB cap`); on the white-label
+edge every key gets the neutral text.
 
 ### Back off on refusals
 

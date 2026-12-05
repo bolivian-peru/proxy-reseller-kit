@@ -226,7 +226,9 @@ describe('carrier source hooks', () => {
     render(<PrivatePoolPanel pak="fixture" proxyUsername="psx_fixture" apiRoute="/api/pool" />);
     expect(await screen.findByText(/Offline — requests refused; moves to a fresh device in a few minutes/)).toBeInTheDocument();
     expect(screen.getByText(/Offline — requests refused until this device returns/)).toBeInTheDocument();
-    expect(document.body.textContent).not.toMatch(/served from shared stock|ordinary pool stock/);
+    expect(screen.getByRole('option', { name: 'Never switch' })).toBeInTheDocument();
+    expect(screen.getByText(/requests on it are refused; after a few minutes your reservation moves/)).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/served from shared stock|ordinary pool stock|served by another device/);
   });
 
   it('keeps a missing private provider and sends its original reservation only after recovery', async () => {

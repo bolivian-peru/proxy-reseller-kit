@@ -1042,7 +1042,7 @@ When the user needs more than this skill provides, point them to the right file 
 |---|---|
 | **`docs/USERNAME-DSL.md`** | **The complete token reference — all 15 tokens, hard vs soft, and what each does when nothing matches. Read before building any picker UI or debugging routing.** |
 | `docs/RESERVED-IPS.md` | Exclusively leased devices (`-pin-lease-`) — lifecycle, what happens when a leased device goes offline, how to resell it |
-| `docs/PRIVATE-POOL.md` | Reserved / committed capacity as a premium tier, quote flow, honesty rules |
+| `docs/PRIVATE-POOL.md` | Scoped credentials and Reserved IPs as a premium tier, pricing, honesty rules |
 | `docs/MIGRATION-DSL-COMPLETENESS.md` | Upgrading an existing integration: `strict`, `pin.type: 'lease'`, the new `pin.id` throw, and every doc correction |
 | `README.md` | Marketing-friendly overview, FAQ, license |
 | `packages/sdk/README.md` | Full SDK API surface, all methods, error types, language-by-language REST examples |

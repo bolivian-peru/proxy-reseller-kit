@@ -282,7 +282,7 @@ sells, the dashboard retains.
 | Country picker | Multi-select, **live depth per country** (Step 1) | Mark thin countries. This is the refund lever. |
 | Size slider | Device count | Bound it by live depth |
 | Traffic estimate | GB slider → your retail price | Show *your* price, never $4 |
-| Summary + CTA | Reservation fee + per-GB + term | — |
+| Summary + CTA | Your fee (if you charge one) + your per-GB price + term | — |
 
 ### View B — the pool dashboard (post-purchase)
 
