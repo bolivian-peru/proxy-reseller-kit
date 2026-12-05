@@ -33,14 +33,14 @@ This is exactly the harness shape we need for `create-pool-portal`. We've been i
 
 **Action deferred** — three reasons:
 1. **No paying-reseller demand yet.** both production resellers cloned the starter app manually. Nobody has asked "is this on spec-kit?"
-2. **`create-pool-portal` doesn't exist yet.** The extension is a thin orchestrator over that scaffold. Building the orchestrator before the thing it orchestrates is backwards.
+2. **`create-pool-portal` doesn't exist yet.** The extension is a small orchestrator over that scaffold. Building the orchestrator before the thing it orchestrates is backwards.
 3. **The 0.5.0 → 0.6.x roadmap has higher-impact work.** Block 2 webhooks (pak.* events), Block 3 bulk operations + `usageHistory`, stale-session auto-close. Those move revenue. A spec-kit extension moves discovery — important but second-order.
 
 ### Trigger conditions for moving from "tracked" to "in flight"
 
 Move this to active work when **any** of these become true:
 
-- `create-pool-portal` ships (Phase 2). The extension is a thin orchestrator over it; we need it to exist.
+- `create-pool-portal` ships (Phase 2). The extension is a small orchestrator over it; we need it to exist.
 - A reseller asks "do you have a spec-kit extension?" — signals demand from the right cohort.
 - The community catalog gets a competing "white-label proxy" extension. Defend the slot.
 - We have ≥ 5 production resellers and are spending > 4 hours/month on per-reseller onboarding. Time to systematize.
@@ -140,7 +140,7 @@ Estimated 2-3 dev-weeks total. Order matters — earlier items unblock later.
 6. **`/poolkit.add-payment` after** (~2 days). Modular — Stripe variant first, USDT/Paddle later. Most resellers will already have payment via the starter; this is for the long-tail.
 7. **`/poolkit.add-pak-key-flow`** (~2 days). For non-Next.js stacks. Generates Express / Fastify / Hono templates. Lower priority — most resellers we've seen are on Next.js.
 8. **`/poolkit.add-webhook`** — depends on Block 2 (pak.* webhooks) shipping. Wait.
-9. **`/poolkit.add-customer-dash`** (~1 day). Thin — just a template that adds `<PoolPortal>` to an existing React app.
+9. **`/poolkit.add-customer-dash`** (~1 day). Small — just a template that adds `<PoolPortal>` to an existing React app.
 10. **Templates + checklists** (~3 days, can parallel with commands). The constitution/spec/plan/tasks templates are content-heavy but rote.
 11. **Submit to community catalog** (~half-day). PR against `github/spec-kit` `catalog.community.json`. Review takes 1-3 weeks based on observed cadence.
 

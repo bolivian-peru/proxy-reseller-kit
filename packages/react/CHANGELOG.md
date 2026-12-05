@@ -2,6 +2,11 @@
 
 All notable changes to this package are documented here.
 
+## 0.15.2 — 2026-12-05
+
+- Released with `@proxies-sx/pool-sdk` 0.15.2 (typed per-key country limits). No component change; two source
+  comments no longer use the word "thin".
+
 ## 0.15.1 — 2026-12-05
 
 - No supplier platform name in `<PoolDocsPanel>`; the stock-depth label for the lowest band reads "Low" (the `StockDepth` value stays `'thin'`); the README `pool`/`countries` note says which countries the `mbl` pool routes instead of naming a country without stock.

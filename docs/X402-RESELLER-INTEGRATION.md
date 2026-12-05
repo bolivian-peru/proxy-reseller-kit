@@ -90,7 +90,7 @@ import { ProxiesClient } from '@proxies-sx/pool-sdk';
 const proxies = new ProxiesClient({
   apiKey:        process.env.PROXIES_SX_API_KEY!,      // psx_…
   proxyUsername: process.env.PROXIES_SX_USERNAME!,     // psx_xxx
-  gatewayHost:   'proxy.yourbrand.com',                // white-label DNS → 46.224.98.3
+  gatewayHost:   'proxy.yourbrand.com',                // white-label DNS: A record → the white-label edge address (ask us)
 });
 
 // Your business config: what you charge the agent, your wallet, networks.

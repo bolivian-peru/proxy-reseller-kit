@@ -197,6 +197,16 @@ export interface PoolAccessKey {
    * for timing). Port 25 and 2525 never open; IMAP and POP ports are refused.
    */
   unlockedPorts?: MailSubmissionPort[] | null;
+  /**
+   * Countries this key may route to (ISO 3166-1 alpha-2, 1-250 codes); `null`: no
+   * country limit. Combined with {@link allowedTiers}: a country is allowed when it
+   * is listed or its tier is. A route outside the limit, or one that could leave it
+   * (`-any` country, `-pin-`, `-failover-any`, `-failover-samenode`), is refused
+   * with `403 E_COUNTRY_NOT_ALLOWED`.
+   */
+  allowedCountries?: string[] | null;
+  /** Country tiers this key may route to (`1` Premium, `2` Plus, `3` Standard); `null`: no tier limit. See {@link allowedCountries}. */
+  allowedTiers?: number[] | null;
   usageState?: 'observed' | 'unknown';
   expiryState?: 'observed' | 'unknown';
   observedAt?: string;
@@ -377,6 +387,10 @@ export interface CreatePoolAccessKeyInput {
   trafficCapGB?: number | null;
   /** Count the cap in balance GB burnt per country tier (`'balance'`) instead of real GB (`'raw'`, default). See {@link PoolAccessKey.capMode}. */
   capMode?: PoolKeyCapMode;
+  /** Limit the key to these countries (ISO-2, 1-250); `null` removes the limit, `[]` is refused. See {@link PoolAccessKey.allowedCountries}. */
+  allowedCountries?: string[] | null;
+  /** Limit the key to these country tiers (`1`, `2`, `3`); `null` removes the limit. See {@link PoolAccessKey.allowedTiers}. */
+  allowedTiers?: number[] | null;
   /** Mail ports to open on this key: `[465]`, `[587]` or `[465, 587]`. Never set by default. See {@link PoolAccessKey.unlockedPorts}. */
   unlockedPorts?: MailSubmissionPort[] | null;
   /**
@@ -538,6 +552,10 @@ export interface UpdatePoolAccessKeyInput {
   qualityTier?: PoolQualityTier;
   /** Switch what the cap counts. See {@link PoolAccessKey.capMode}. Earlier usage already counts at rate 1. */
   capMode?: PoolKeyCapMode;
+  /** Limit the key to these countries (ISO-2, 1-250); `null` removes the limit, `[]` is refused. See {@link PoolAccessKey.allowedCountries}. */
+  allowedCountries?: string[] | null;
+  /** Limit the key to these country tiers (`1`, `2`, `3`); `null` removes the limit. See {@link PoolAccessKey.allowedTiers}. */
+  allowedTiers?: number[] | null;
   /** Open (`[465]`, `[587]`, `[465, 587]`) or close (`null`) mail ports on this key; omit to leave unchanged. See {@link PoolAccessKey.unlockedPorts}. */
   unlockedPorts?: MailSubmissionPort[] | null;
   /**

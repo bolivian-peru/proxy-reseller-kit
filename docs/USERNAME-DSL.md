@@ -383,7 +383,7 @@ psx_acme-peer-us-iptype-residential-asn-7922-failover-strict
 # A Reserved IP — pinned by lease, survives rotation, 12h idle window
 psx_acme-peer-us-sid-res01-pin-lease-l23d4e83c5b-rot-sticky-ttl-43200
 
-# Germany: peer only. `mbl-de` has no stock and always fails.
+# Germany (de): the mbl pool serves us, gb, fr, nl, pl and ge, so route Germany on peer.
 psx_acme-peer-de-rot-auto10
 ```
 
