@@ -223,7 +223,7 @@ sentinel meaning "emit no `-rot-` token", so it lands on this same `auto10`
 default.
 
 `hard` deserves the emphasis because the name misleads. A true carrier-IP reset
-(the ProxySmart airplane-mode toggle) only happens through an explicit rotate
+(the modem airplane-mode toggle) only happens through an explicit rotate
 action, and is a no-op for peer devices, which do not expose one. At routing
 time `hard` ≡ `sticky`.
 

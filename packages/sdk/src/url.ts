@@ -209,7 +209,7 @@ function slugToken(value: string): string {
  *   strict: true,
  * });
  * // → "…-sid-checkout_flow-rot-sticky-strict:pak_...@gw.proxies.sx:7000"
- * // Narrower candidate set: a thin country may return no endpoint.
+ * // Narrower candidate set: fewer endpoints match, so a request may return none.
  * ```
  *
  * @example Reserved IP (Private Pool lease) — the held-endpoint product:
