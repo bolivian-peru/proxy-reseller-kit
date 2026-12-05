@@ -5,7 +5,10 @@
 > Verified against the gateway parser (`routing/username-parser.ts`), the
 > endpoint selector (`redis/endpoint-pool.ts`), and the selection script
 > (`redis/lua/select-endpoint.lua`) of the gateway build that is live
-> (release `d2e9f99e`, 2026-10-21; re-checked 2026-11-03).
+> (release `ca2c21543`, live since 2026-12-04; re-checked 2026-12-05). The
+> parser itself last changed on 2026-11-14 (`-parse-strict`, the corrections
+> header and the aliases below); the error codes, limits, port handling and
+> session behaviour below follow the newer release.
 
 For the complete customer page, live selection and pricing presentation, use
 [the Pool Proxy workspace guide](POOL-PROXY-WORKSPACE.md). Binding ownership and
@@ -239,6 +242,33 @@ If a workflow needs an immutable IP, do not promise that from a sticky mode,
 a peer label or a shared modem selection. Validate the exact service and its
 contract for that workload. Exclusive leases and dedicated services are separate
 products; their own reservation/failover limits still apply.
+
+When a held session (`-sid-` with `sticky` or `hard`) changes device on the live
+gateway (`ca2c21543`):
+
+- **The device stops answering before any byte is sent.** A modem that refuses
+  the CONNECT, or a peer its relay reports as gone (503) or that does not open
+  the tunnel in time (504), is replaced by another device that matches the same
+  route, and the sid keeps the new one. `-pin-`, `-failover-strict`,
+  `-failover-samenode` and Reserved-IP leases are not re-pinned this way.
+- **The peer goes off sale.** An existing session keeps a peer that is no longer
+  listed but is still online, verified and healthy for up to 30 minutes. New
+  sessions only take listed devices.
+- **One credential opens too many connections on one modem.** A pool key (or the
+  account login) may hold at most 32 of its own connections on one shared modem
+  through a held session or a pin. The next one is refused with
+  `429 E_RATE_LIMITED_CONN` ("too many parallel connections on one sticky
+  session; use more -sid- values"). A rotating session (`auto*`, `ondemand`) at
+  that cap moves to another modem instead. A modem the customer holds through a
+  Reserved IP or a dedicated port counts only against the device's own total.
+
+**Two different sids are not two different devices.** Each named session holds
+its own binding, but the selector may place two sessions of the same account on
+the same device. Nothing in the username DSL guarantees separation. When a
+customer needs N sessions on N distinct devices, sell N
+[Reserved IPs](./RESERVED-IPS.md): one lease holds one device for one customer,
+so N leases are N devices.
+
 ### 2. `sticky` and `auto*` need a `-sid-`
 
 The sid is the session's name. Without one, **every connection creates a fresh
@@ -293,6 +323,13 @@ Prefer `lease` for anything reserved. `device` bakes a *mutable* endpoint id
 into a credential the customer keeps; after a rotation that string quietly
 routes onto hardware the lease no longer reserves.
 
+**Device ids are not a product.** Proxies.sx does not publish device ids or hand
+out lists of them, and no API offers them for picking: they are internal
+hardware identifiers. A `device` pin also falls back to another
+device whenever the named one is offline (see below), so pinning sessions to
+ids does not keep them apart. To give a customer specific devices of their own,
+reserve them: [`RESERVED-IPS.md`](./RESERVED-IPS.md).
+
 Three sharp edges, all silent:
 
 - **An unknown pin type is dropped entirely.** `-pin-foo-abc` does not error —
@@ -302,10 +339,12 @@ Three sharp edges, all silent:
   so a `-` anywhere inside truncates the token and the pin resolves to nothing.
   The SDK validates it at build time for exactly this reason (a new throw — see
   [`MIGRATION-DSL-COMPLETENESS.md`](./MIGRATION-DSL-COMPLETENESS.md)).
-- **Failure modes differ by type.** A `lease` pin whose lease is released,
-  expired, or held by someone else **fails closed** — it never substitutes. A
-  `device`/`port` pin that is merely missing or offline **is substitutable**
-  unless you also pass `failover: 'strict'`.
+- **Failure modes differ by type.** A `lease` pin **never substitutes**: a
+  lease that is released or expired answers `502 E_LEASE_ENDED`, and a leased
+  device that is offline, or held by someone else, answers
+  `502 E_NO_STOCK_COUNTRY` (a blip of under a minute is ridden out on the same
+  device). A `device`/`port` pin that is merely missing or offline **is
+  substitutable** unless you also pass `failover: 'strict'`.
 
 ---
 
@@ -422,16 +461,18 @@ fails SOCKS authentication.
 | `E_BALANCE_EXHAUSTED` | 407 | The key is valid but **your reseller account** has no shared GB left — every key under it refuses until you top up. Not a per-key condition. |
 | `E_USERNAME_PARSE` | 400 | Username missing or > 256 chars, or refused by `-parse-strict` (the message lists each problem). |
 | `E_RATE_LIMITED_AUTH` | 429 | Too many failed auths (per-IP 10/min → 30 s ban, 30/min → 5 min; per-account 25/min, 60/min). |
-| `E_RATE_LIMITED_CONN` | 429 | Over the concurrent-connection ceiling — **500 per account** (all your keys share it; raised per account on request). |
-| `E_SESSION_LIMIT` | 429 | Over the concurrent-session ceiling — **1,000 per account** by default (set per account for some resellers), shared by every `-sid-` across all your keys. |
+| `E_RATE_LIMITED_CONN` | 429 | Over the concurrent-connection ceiling — **2,000 per account** by default (all your keys share it; raised per account on request). Also sent when one credential holds 32 of its own connections on one modem through a held session or a pin (see [sticky](#1-sticky-pins-the-modem-not-the-ip)). |
+| `E_SESSION_LIMIT` | 429 | Over the concurrent-session ceiling — **5,000 per account** by default (set per account for some resellers), shared by every `-sid-` across all your keys. |
 | `E_GATEWAY_CAPACITY` | 503 | The gateway's shared socket ceiling, not your account's — retry shortly. |
-| `E_WRONG_PORT` | 400 | An HTTP request on the SOCKS5 port (7001) or a SOCKS handshake on 7000. |
-| `E_NO_STOCK_COUNTRY` | 502 | Nothing online matched the filters. The message names your filters; the only alternative it suggests is the peer pool for an `mbl` route outside US, GB, FR, NL, PL, GE (`use the peer pool: -peer-<cc>`). A released Reserved IP lease answers "This Reserved IP lease is released or unknown. Remove the -pin-lease- token, or reserve again in Private Pool and copy the new connection line." |
+| `E_WRONG_PORT` | 400 | Sent on port 7000 when the client spoke neither HTTP nor SOCKS5 (for example a SOCKS4 handshake); on 7001 such a connection is closed without a code. Since gateway `fc3a1db05` (26 November 2026) both ports take both protocols: the first byte decides, so an HTTP request on 7001 or a SOCKS5 handshake on 7000 is served, not refused. |
+| `E_NO_STOCK_COUNTRY` | 502 | Nothing online matched the filters. The message names your filters; the only alternative it suggests is the peer pool for an `mbl` route outside US, GB, FR, NL, PL, GE (`use the peer pool: -peer-<cc>`). A `-pin-` whose device is offline answers "The pinned device is offline or outside the requested pool/country right now.", and one whose device another credential holds answers "The pinned device is held by another credential or is full. …". |
+| `E_LEASE_ENDED` | 502 | The Reserved IP lease a `-pin-lease-` names is released or has ended: "This Reserved IP lease is released or unknown. Remove the -pin-lease- token, or reserve again in Private Pool and copy the new connection line." Before gateway `fc3a1db05` this case was `E_NO_STOCK_COUNTRY`. |
+| `E_SESSION_EXIT_GONE` | 502 | A never-switch session (`-failover-strict`, or `-failover-samenode` when no other device on the same relay matches) whose device is offline or off sale. A `-failover-strict` session keeps its device and is refused until it returns; a new `-sid-` value gets another one. |
 | `E_POOL_BUSY` | 503 | Matching endpoints exist but every one is at its connection capacity — retry in about 2 s. Only while that gateway policy is on; otherwise the same case is `E_NO_STOCK_COUNTRY`. |
 | `E_UPSTREAM_REFUSED` | 590–599 | The peer or modem refused the HTTPS `CONNECT` before the tunnel opened; nothing was forwarded or billed — retry. |
 | `E_STOCK_DEGRADED` | 502 | Endpoint selected, then went away mid-request. |
 | `E_SSRF_BLOCKED` | 403 | Target is private, localhost, or cloud metadata. |
-| `E_PORT_BLOCKED` | 403 | Destination port refused by policy (mail ports: SMTP, IMAP, POP). Ports 465 and 587 pass only on a key with `unlockedPorts` (reseller account enabled for mail ports by Proxies.sx), on an `-mbl-` route, as a tunnel; see [mail ports](../SKILL.md#mail-ports-465--587--off-by-default-per-key). Port 25 and 2525 never open. SOCKS5: reply `0x02`. Not retryable unchanged. |
+| `E_PORT_BLOCKED` | 403 | Destination port refused by policy (mail ports: SMTP, IMAP, POP). Ports 465 and 587 pass only on a key with `unlockedPorts` (reseller account enabled for mail ports by Proxies.sx), on an `-mbl-` route, as a tunnel, and only while the gateway's mail switch is on (it was off when last read, 4 December 2026; an unlocked key then hears "destination port 587 is closed for mail right now"); see [mail ports](../SKILL.md#mail-ports-465--587--off-by-default-per-key). Port 25 and 2525 never open. SOCKS5: reply `0x02`. Not retryable unchanged. |
 | `E_COUNTRY_NOT_ALLOWED` | 403 | The key is limited to other countries or tiers (`allowedCountries` / `allowedTiers`), or the route could leave them: `-any` as country, `-pin-`, `-failover-any` and `-failover-samenode` are refused on a country-limited key. |
 | `E_INTERNAL` | 503 | Unexpected — file a ticket with the `req:` id. |
 
@@ -439,17 +480,32 @@ fails SOCKS authentication.
 account answers `E_AUTH_INVALID`. On a [white-label edge address](./WHITE-LABEL.md#refusals-on-the-white-label-edge)
 the same refusals carry neutral names in an `X-Proxy-Error` header instead.
 
+The two 407s that are not about the password also say why in the HTTP status
+line, which most Python and Node clients print even when they never show the
+body. To a key with the default `pak_` prefix it reads
+`407 E_BALANCE_EXHAUSTED no traffic remaining on this account` or
+`407 E_CAP_EXCEEDED traffic limit of this key reached`, naming neither
+Proxies.sx nor a top-up address. A key with a
+[custom prefix](./WHITE-LABEL.md#custom-key-prefix) currently gets the
+account text on `gw.proxies.sx` instead (`no traffic left - top up at
+client.proxies.sx`, `this access key reached its GB cap`); on the white-label
+edge every key gets the neutral text.
+
 ### Back off on refusals
 
 Honour `Retry-After` when the HTTP refusal carries one: 30 s on
-`E_NO_STOCK_COUNTRY`, 1–2 s on `E_RATE_LIMITED_CONN`, `E_SESSION_LIMIT`,
-`E_POOL_BUSY`, `E_GATEWAY_CAPACITY` and `E_INTERNAL`. Do not retry in a tight
-loop. After 10 identical refusals of one credential within a minute for
-`E_NO_STOCK_COUNTRY`, `E_BALANCE_EXHAUSTED` or `E_CAP_EXCEEDED`, the gateway
-answers that same refusal immediately for a few seconds without re-checking.
+`E_NO_STOCK_COUNTRY`, `E_LEASE_ENDED` and `E_SESSION_EXIT_GONE`, 1–2 s on
+`E_RATE_LIMITED_CONN`, `E_SESSION_LIMIT`, `E_POOL_BUSY`, `E_GATEWAY_CAPACITY`
+and `E_INTERNAL`. Do not retry in a tight loop. After 10 identical refusals of
+one credential within a minute for `E_NO_STOCK_COUNTRY`, `E_BALANCE_EXHAUSTED`
+or `E_CAP_EXCEEDED`, the gateway answers that same refusal immediately for a
+few seconds without re-checking. An ended lease with no pointer left and a gone
+never-switch exit are answered from memory at once, and while the same refusal
+keeps coming back its `Retry-After` doubles, up to 15 minutes.
 Hammering therefore learns nothing new, and a top-up or returning stock can take
 a few seconds to be seen. Fix the cause (top up, raise the key cap, choose
-another country or pool) and retry with backoff.
+another country or pool, reserve again, use a new `-sid-`) and retry with
+backoff.
 
 If you are debugging a token that "does nothing", check its spelling first:
 an unknown token name is skipped without an error, so a misspelt filter looks

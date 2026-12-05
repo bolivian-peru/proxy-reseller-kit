@@ -52,8 +52,9 @@ export interface PrivatePoolPanelProps extends Omit<PoolSessionSpawnerProps, 'pr
    *
    * For Reserved IPs this MUST be the key of the very pool the handlers'
    * `privatePool.poolId` points at: the gateway only honours a `-pin-lease-`
-   * for the pak that owns the lease, so any other key silently routes onto
-   * ordinary shared stock.
+   * for the pak that owns the lease, and refuses it for any other key
+   * (`502 E_NO_STOCK_COUNTRY`, "The pinned device is held by another
+   * credential …").
    *
    * **The username that goes with it is not yours.** A Private Pool's pak is
    * minted under the platform's house reseller, and gateway auth rejects a pak
@@ -187,35 +188,37 @@ const IDLE_OPTS: { value: number; label: string }[] = [
 ];
 
 /**
- * Failover scope, stored ON the lease. The honest part is `strict`: every other
- * value lets the gateway serve a request from ordinary stock while the held
- * device is offline (see the caveat rendered under the list).
+ * Failover scope, stored ON the lease. The gateway never serves a reservation
+ * from other stock: while the held device is offline its requests are refused.
+ * The setting decides what the platform does after a few minutes offline:
+ * move the reservation to a fresh device (a new IP behind the same string), or,
+ * for `strict`, wait for the original device (see the caveat under the list).
  */
 const FAILOVER_OPTS: { value: LeaseFailover; label: string; hint: string }[] = [
   {
     value: 'samecountry',
     label: 'Same country (default)',
-    hint: 'While the held device is offline, requests are served by another device in the same country — not by your reserved IP.',
+    hint: 'If the held device goes offline, requests on it are refused; after a few minutes your reservation moves to another device in the same country. New IP, same connection string.',
   },
   {
     value: 'samecarrier',
     label: 'Same carrier',
-    hint: 'While the held device is offline, requests are served by another device on the same carrier.',
+    hint: 'Like Same country, but the replacement device must be on the same carrier.',
   },
   {
     value: 'samenode',
     label: 'Same relay node',
-    hint: 'While the held device is offline, requests are served by another device on the same relay node.',
+    hint: 'Legacy setting: moves like Same country.',
   },
   {
     value: 'any',
     label: 'Any available',
-    hint: 'While the held device is offline, requests are served by any online device in the pool, in any country.',
+    hint: 'Legacy setting: moves like Same country. A reservation never leaves its country.',
   },
   {
     value: 'strict',
-    label: 'Never substitute',
-    hint: 'While the held device is offline, requests fail cleanly instead of coming from a different IP. The only setting that guarantees your reserved IP or nothing.',
+    label: 'Stop if unavailable',
+    hint: 'If the held device goes offline, requests on it are refused and the reservation waits for that exact device (if the device leaves the network for a few minutes, the reservation ends). You can still rotate it yourself.',
   },
 ];
 
@@ -642,12 +645,12 @@ function ReservedIps(props: ReservedIpsProps): JSX.Element {
 
       {rows.length > 0 && (
         <p className="psx-spawner-hint" style={{ marginTop: '0.5rem' }}>
-          Two things worth knowing. First, a reservation is exclusive but not absolute: while the
-          held device is <em>offline</em>, the gateway serves that request from ordinary pool stock
-          under every failover setting except <strong>Never substitute</strong> — so a request
-          during an outage may not come from your reserved IP. Your hold isn&apos;t lost either
-          way. Second, rotating changes the device behind a reservation but never the connection
-          string: copy it once and it keeps working.
+          Two things worth knowing. First, a reservation never falls back to shared stock: while
+          the held device is <em>offline</em>, requests on it are refused. After a few minutes the
+          reservation moves to a fresh device (a new IP) under every setting except{' '}
+          <strong>Stop if unavailable</strong>, which waits for the original device. Second, rotating
+          changes the device behind a reservation but never the connection string: copy it once
+          and it keeps working.
         </p>
       )}
     </div>
@@ -869,9 +872,9 @@ function buildLeaseProxyUrl(
 function statusLine(lease: PoolLease): string {
   if (lease.deviceOnline) return 'Live';
   if (lease.failover === 'strict') {
-    return 'Offline — requests fail cleanly, never substituted';
+    return 'Offline — requests refused until this device returns';
   }
-  return 'Offline — requests served from shared stock until it returns';
+  return 'Offline — requests refused; moves to a fresh device in a few minutes';
 }
 
 function cn(...parts: Array<string | undefined>): string {

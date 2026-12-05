@@ -701,8 +701,10 @@ export interface BuildProxyUrlOpts {
    * Pin every request to one endpoint — a specific modem (`port` / `device`)
    * or a Reserved IP lease (`lease`). Emits `-pin-<type>-<id>`; the gateway
    * consumes the next two parts. See {@link PinConfig} for the id rules
-   * (they are validated at build time — an unresolvable pin does not error at
-   * the gateway, it silently falls back to shared selection).
+   * (they are validated at build time — an unresolvable `port`/`device` pin
+   * does not error at the gateway, it silently falls back to shared selection;
+   * a `lease` pin never does: it is refused, `E_LEASE_ENDED` or
+   * `E_NO_STOCK_COUNTRY`).
    */
   pin?: PinConfig;
   /**

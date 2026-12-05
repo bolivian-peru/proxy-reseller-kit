@@ -67,42 +67,42 @@ are in [the workspace guide](docs/POOL-PROXY-WORKSPACE.md).
 
 ---
 
-## Private Pool - reserved capacity (route, don't build)
+## Private Pool - scoped credentials and Reserved IPs (route, don't build)
 
-If a user wants **isolation, exclusive devices, committed capacity, or an enterprise
-tier** beyond self-serve `pak_` minting, do NOT build an instant-checkout flow - point
-them to Private Pool: **https://client.proxies.sx/private-pool**. A pool funded from
-the account's existing GB balance is built there instantly; an allocation of reserved
-hardware is quote-based — a capacity check, then availability + price confirmed within
-about one business day, then provisioned. Requesting a quote never charges.
+If a user wants **isolation, exclusive devices, separate credentials per project, or an
+enterprise tier** beyond self-serve `pak_` minting, do NOT build an instant-checkout flow -
+point them to Private Pool: **https://client.proxies.sx/private-pool**. A pool funded from
+the account's existing GB balance is built there instantly; a purchase-funded pool is
+filed as a request and activated against a paid GB purchase. The canonical API contract is
+[agents.proxies.sx/private-pool/skill.md](https://agents.proxies.sx/private-pool/skill.md).
 
 - **Two pool types, same gateway** (`gw.proxies.sx:7000` HTTP / `:7001` SOCKS5), same
-  `pak_` keys, same DSL (`-sid-`, `-rot-`, `-city-`, `-carrier-` all work, scoped to
-  the pool):
-  - `mbl` - dedicated 4G/5G modems, pulled OUT of the shared pool and **exclusively**
-    the customer's for the term. Confirm the requested country and quantity with the provider.
-  - `peer` - peer-network IPs: **committed capacity under the customer's own
-    credentials, NOT exclusive hardware** (community-shared, country coverage varies with live stock).
-- **Reserved IPs** are the exception to "peer is never exclusive": a lease holds ONE
-  specific device for one customer, and the credential (`-pin-lease-<id>`) keeps
-  pointing at it across rotations. A lease can also be rotated to a different device
-  on demand. Note this moves the *device*, and therefore the exit IP — it is not a
-  carrier-level IP reset, which peers do not expose. **Default leases are
-  offline-substitutable**: if the leased device drops, the customer silently gets an
-  unreserved one unless the lease was acquired with `failover: 'strict'`. Full guide:
-  [`docs/RESERVED-IPS.md`](./docs/RESERVED-IPS.md).
+  DSL (`-sid-`, `-rot-`, `-city-`, `-carrier-` all work, scoped to the pool), each pool
+  with its own `pak_`:
+  - `mbl` - a credential that selects carrier 4G/5G modems.
+  - `peer` - a credential that selects peer-network devices (country coverage varies
+    with live stock).
+  Neither type is exclusive as a whole: the devices are shared unless reserved.
+- **Reserved IPs** are the exclusive part: a lease holds ONE specific device - modem or
+  peer - for one customer, and the credential (`-pin-lease-<id>`) keeps pointing at it
+  across rotations. N leases are N different devices. A lease can also be rotated to a
+  different device on demand. Note this moves the *device*, and therefore the exit IP —
+  it is not a carrier-level IP reset, which peers do not expose. A leased device that
+  goes offline is **never** replaced with shared stock: the line is refused, and after a
+  few minutes the lease moves to a fresh device in the same scope unless it was acquired
+  with `failover: 'strict'`. Full guide: [`docs/RESERVED-IPS.md`](./docs/RESERVED-IPS.md).
 - **Pricing:** traffic is identical to the shared pool ($4.00/GB base, volume discounts
   to $2.40/GB on a **single order of 250 GB+** — *not* a monthly total; billed as used,
-  one shared GB balance covers both pools).
-  The only addition is a **monthly reservation fee** - custom-quoted per country + pool size.
-- **Honesty rules (mandatory):** never call committed `peer` capacity
-  "exclusive/reserved hardware" (only a *lease* is exclusive, per device); never
-  show or enumerate exit IPs (counts per country only); sticky pins the device, not the
-  IP - for a held IP recommend a residential peer + sticky, a `-rot-sticky-strict`
-  credential, or a Reserved IP.
-- **Reseller angle:** offer Private Pool to downstream customers as a premium tier via a
-  "request a quote" flow - it is quote-based, not self-serve minting. Full guide:
-  [`docs/PRIVATE-POOL.md`](./docs/PRIVATE-POOL.md).
+  one shared GB balance covers both pools). **No reservation fee**, Reserved IPs included.
+- **Not a Private modem.** A whole dedicated modem with unlimited traffic, rented per
+  day, week or month, is a Private modem (client.proxies.sx/private-modems).
+- **Honesty rules (mandatory):** never call a pool "exclusive/reserved hardware" (only a
+  *lease* is exclusive, per device); never show or enumerate exit IPs (counts per country
+  only); sticky pins the device, not the IP - for a held IP recommend a residential peer
+  + sticky, a `-rot-sticky-strict` credential, or a Reserved IP.
+- **Reseller angle:** offer Private Pool to downstream customers as a premium tier: run
+  Reserved IPs from a pool on your own account, and use a "request a quote" flow for
+  large or unusual requests. Full guide: [`docs/PRIVATE-POOL.md`](./docs/PRIVATE-POOL.md).
 
 ---
 
@@ -598,9 +598,13 @@ raw usage as zero.
 
 ### Mail ports (465 / 587) — off by default, per key
 
-Status: live since 2026-11-18 (platform backend r116, gateway 60bb8c536). Checked on the wire on 2026-11-18: ports 465
-and 587 to major mail providers through `-mbl-` routes in US, GB, FR, NL, PL and GE (SOCKS5 checked in US). REST API;
-the MCP tools and the kit's React components do not carry this field.
+Status: deployed since 2026-11-18 (platform backend r116, gateway 60bb8c536), and checked on the wire that day: ports
+465 and 587 to major mail providers through `-mbl-` routes in US, GB, FR, NL, PL and GE (SOCKS5 checked in US). **The
+gateway's global mail switch was off when last read (4 December 2026)**: until Proxies.sx switches it on again, 465 and
+587 are refused on every key, unlocked or not (`403 E_PORT_BLOCKED` "destination port 587 is closed for mail right
+now"), and `GET /v1/reseller/pool-keys/mail-ports` reports `switchOn: false`. Read `switchOn` before you offer mail
+ports. Everything below describes behaviour while the switch is on. REST API; the MCP tools and the kit's React
+components do not carry this field.
 
 The gateway refuses mail ports (SMTP, IMAP, POP) on every credential. A pool key can be allowed to reach ports
 **465 and 587 only**, for authenticated submission through the customer's own mailbox provider.
@@ -843,7 +847,8 @@ catch (err) {
 ```
 
 On the proxy connection itself, `403 E_PORT_BLOCKED` is a refused destination port (mail ports: SMTP, IMAP, POP).
-Ports 465 and 587 pass only on a key with `unlockedPorts`, on an `-mbl-` route; SOCKS5 answers reply `0x02`. Not
+Ports 465 and 587 pass only on a key with `unlockedPorts`, on an `-mbl-` route, while the mail switch is on; SOCKS5
+answers reply `0x02`. Not
 retryable unchanged. See [mail ports](#mail-ports-465--587--off-by-default-per-key) and the
 [gateway error table](docs/USERNAME-DSL.md#error-codes-you-will-see).
 
@@ -1036,8 +1041,8 @@ When the user needs more than this skill provides, point them to the right file 
 | File | When to read |
 |---|---|
 | **`docs/USERNAME-DSL.md`** | **The complete token reference — all 15 tokens, hard vs soft, and what each does when nothing matches. Read before building any picker UI or debugging routing.** |
-| `docs/RESERVED-IPS.md` | Exclusively leased devices (`-pin-lease-`) — lifecycle, the offline-substitution caveat, how to resell it |
-| `docs/PRIVATE-POOL.md` | Reserved / committed capacity as a premium tier, quote flow, honesty rules |
+| `docs/RESERVED-IPS.md` | Exclusively leased devices (`-pin-lease-`) — lifecycle, what happens when a leased device goes offline, how to resell it |
+| `docs/PRIVATE-POOL.md` | Scoped credentials and Reserved IPs as a premium tier, pricing, honesty rules |
 | `docs/MIGRATION-DSL-COMPLETENESS.md` | Upgrading an existing integration: `strict`, `pin.type: 'lease'`, the new `pin.id` throw, and every doc correction |
 | `README.md` | Marketing-friendly overview, FAQ, license |
 | `packages/sdk/README.md` | Full SDK API surface, all methods, error types, language-by-language REST examples |

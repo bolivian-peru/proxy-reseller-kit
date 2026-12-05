@@ -181,11 +181,20 @@ and a body `<name>: <fixed text> (req: <uuid>)`. `Retry-After` is sent as on
 | `E_INTERNAL` | `unavailable` | temporarily unavailable, retry |
 | `E_WRONG_PORT` | `wrong_port` | the scheme must match the port |
 | `E_COUNTRY_NOT_ALLOWED` | `location_not_allowed` | this key does not include that location |
+| `E_SESSION_EXIT_GONE` | `session_exit_gone` | the exit of this session is gone, use a new session id |
+| `E_LEASE_ENDED` | `reservation_ended` | this reserved exit has ended |
+
+The two 407s that are not about the password also carry the neutral name and
+text in the HTTP status line on the edge, for example
+`407 quota_reached traffic limit of this key reached`.
 
 Branch on `X-Proxy-Error` (edge) or `X-Proxies-Error-Code` (`gw.proxies.sx`),
 never on the text. Source: `NEUTRAL_ERRORS` in the gateway's
-`src/metrics/error-codes.ts`, verified against gateway 53204c93f on
-17 November 2026.
+`src/metrics/error-codes.ts`, verified against gateway `ca2c21543` (live since
+4 December 2026) on 5 December 2026. `session_exit_gone` and
+`reservation_ended` are new since 26 November 2026: a client that matched the
+old list should treat them as refusals that a new session id, or a new
+reservation, clears.
 
 ## Notes
 - The white-label edge address is **infrastructure**, not a peer/exit IP, so

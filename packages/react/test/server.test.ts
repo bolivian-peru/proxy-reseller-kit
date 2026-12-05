@@ -34,7 +34,7 @@ function makeClientStub(overrides: Partial<{ listKeys: unknown[]; stock: unknown
           maxLeases: 5,
           held: 2,
           leases: [
-            { leaseId: 'l23d4e83c5b', country: 'US', ipType: 'residential', carrier: 'Comcast', deviceOnline: true, observedIp: '203.0.113.7', strings: [{ http: 'masked' }] },
+            { leaseId: 'l23d4e83c5b', country: 'US', ipType: 'residential', carrier: 'Comcast', deviceOnline: true, observedIp: '203.0.113.7', strings: [{ http: 'masked' }], lastFailover: { at: '2026-12-04T10:00:00.000Z', reason: 'offline' } },
             { leaseId: 'lother00000', country: 'US', ipType: 'mobile', carrier: 'T-Mobile', deviceOnline: true, observedIp: '203.0.113.8' },
           ],
         };
@@ -188,6 +188,21 @@ describe('createPoolApiHandlers', () => {
     expect(body.leases[0]).not.toHaveProperty('observedIp');
     expect(body.leases[0]).not.toHaveProperty('strings');
     expect(JSON.stringify(body)).not.toContain('203.0.113');
+  });
+
+  it('GET /leases forwards lastFailover, the latest automatic move of a lease', async () => {
+    const { GET } = createPoolApiHandlers({
+      proxies: makeClientStub(),
+      getSessionUserId: () => 'user_1',
+      getUserKeyId: () => 'k1',
+      privatePool: {
+        poolId: 'pool_1',
+        listUserLeaseIds: () => ['l23d4e83c5b'],
+        onLeaseAcquired: () => undefined,
+      },
+    });
+    const body = await (await GET(new Request('http://x/api/pool/leases'))).json();
+    expect(body.leases[0].lastFailover).toEqual({ at: '2026-12-04T10:00:00.000Z', reason: 'offline' });
   });
 
   it('GET /stock returns public stock', async () => {

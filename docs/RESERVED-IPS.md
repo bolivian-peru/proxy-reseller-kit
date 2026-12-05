@@ -5,7 +5,9 @@
 A **Reserved IP** is a lease on one specific device. While the lease is live,
 that device is held for a single customer: the gateway refuses to serve it to
 anyone else, and the customer's credential keeps pointing at it even after the
-device is rotated underneath them.
+device is rotated underneath them. One caveat as deployed: releasing or rotating
+a lease does not close sockets that are already open, so a connection the
+previous holder opened can keep using the device until it closes.
 
 This is the strongest IP-hold the platform offers short of dedicated hardware.
 It is the answer to "sticky isn't sticky enough" — see
@@ -16,7 +18,10 @@ why plain sticky is not that.
 > (`/v1/private-pool/*`), not the reseller `pool-keys` API, and the feature is
 > flag-gated on the platform. `@proxies-sx/pool-sdk` does **not** wrap these
 > routes — call them with your own HTTP client. Confirm availability for your
-> account before you sell it downstream.
+> account before you sell it downstream: `reservedIp.enabled` in
+> `GET /v1/gateway/pool/stock` (it read `true` on 5 December 2026), and an
+> account that has never bought GB is refused with `403` "Reserved IPs are
+> available once you have bought GB".
 
 ---
 
@@ -52,45 +57,59 @@ the lease's failover policy is anything other than the `samecountry` default.
 
 ---
 
-## The caveat that matters most: offline devices are substitutable
+## The caveat that matters most: an offline device refuses, then the lease moves
 
-**A leased device that goes offline does not fail your request — by default it
-is replaced with an ordinary, unreserved device from the shared pool, and the
-response is a normal `200`.**
+**A `-pin-lease-` request is never served from ordinary shared stock.** The
+gateway resolves a lease pin to one of four outcomes, and none of them
+substitutes another device at connect time (gateway `ca2c21543`, live since
+4 December 2026; lease pins have refused rather than substituted since August
+2026):
 
-The gateway classifies a pin failure into one of five outcomes, and only two of
-them are allowed to substitute:
-
-| Outcome | What happened | Substitutes? |
+| Outcome | What happened | Answer |
 |---|---|---|
-| `honored` | Lease resolved, owned by this customer, device online | — served |
-| `unavailable` | The leased device exists but is **offline** | **YES**, unless `failover: strict` |
-| `missing` | No such endpoint (device deregistered entirely) | **YES**, unless `failover: strict` |
-| `released` | The lease expired or was released | No — **fails closed** |
-| `taken` | Held by a different customer, or at its customer cap | No — **fails closed** |
+| `honored` | Lease resolved, owned by this customer, device online | served |
+| `unavailable` | The leased device is offline (a blip under a minute is ridden out on the same device) | `502 E_NO_STOCK_COUNTRY`, "The pinned device is offline …" |
+| `released` | The lease expired or was released, or points at a device that no longer exists | `502 E_LEASE_ENDED` |
+| `taken` | Held by a different customer, or at its customer cap | `502 E_NO_STOCK_COUNTRY`, "The pinned device is held by another credential …" |
 
-So the expiry case is safe: when a lease ends, the customer gets a clean error
-rather than a quiet downgrade onto shared stock. The *offline* case is not.
+What happens next is decided by the lease's `failover` setting, on the
+platform rather than in the gateway:
 
-**Sell it accordingly.** A customer paying for a reserved IP almost always means
-"this exact exit or nothing" — which is `failover: 'strict'`, not the default:
+- **Any setting except `strict`** (the default is the pool's, normally
+  `samecountry`): after about three minutes offline, on the platform's next
+  lease check, the lease moves to a fresh device inside that scope (same
+  country; same carrier with `samecarrier`), the same way a manual rotate does.
+  The credential does not change and works again at once, from a new device and
+  therefore a new IP. The lease list shows the move in `lastFailover`
+  (`{ at, reason }`, the latest move; `reason` is for example `offline`). If no
+  replacement is free, a lease on an offline device keeps waiting, and a lease
+  whose hold on the device is lost (the device left the network) ends
+  (`E_LEASE_ENDED`).
+- **`strict`** ("Stop if unavailable" on client.proxies.sx): the lease is never moved automatically. It
+  waits while its device is offline, but if the hold on that device is lost for
+  about three minutes (the device left the network) the lease ends. Manual and
+  token rotation still work.
 
 ```jsonc
 POST /v1/private-pool/:poolId/leases
 {
   "country": "us",
   "ipType": "residential",
-  "failover": "strict"      // ← fail closed instead of silently substituting
+  "failover": "strict"      // ← wait for this exact device instead of moving
 }
 ```
 
-With `strict`, an offline reserved device returns a gateway error the customer
-can retry or alert on. Without it, they get someone else's IP and no signal at
-all — the exact failure a reserved IP was bought to prevent.
+**Sell it accordingly.** "This exact exit or nothing" is `strict`. "Keep my
+line working, a new IP is fine" is the default. Either way the customer sees
+an error during the outage, not someone else's IP, so tell them before it
+happens: an outage of a reserved device reads as a gateway fault otherwise.
 
-If a customer *does* want graceful degradation, leave the default and tell them
-explicitly that substitution can happen, so a mismatched exit is not read as a
-bug later.
+Before 5 December 2026 this section said an offline leased device was
+silently replaced with unreserved shared stock unless the lease was `strict`.
+It has not been true since August 2026: the `substitutable` check in the
+gateway's `redis/endpoint-pool.ts` excludes lease pins. Only a
+legacy `-pin-device-` / `-pin-port-` pin substitutes (see
+[pinning](./USERNAME-DSL.md#pinning-port-device-lease)).
 
 ---
 
@@ -103,8 +122,8 @@ scoped to the calling user's own pool. Traced to
 
 | Method | Path | Purpose |
 |---|---|---|
-| `GET` | `/:poolId/leases` | List this pool's reserved IPs |
-| `POST` | `/:poolId/leases` | Acquire one. Body: `country`, `ipType?`, `carrier?`, `asn?`, `city?`, `state?`, `idleTtlSec?`, `failover?` |
+| `GET` | `/:poolId/leases` | List this pool's reserved IPs. Each row carries `lastFailover` (`{ at, reason }` of the latest automatic move, or `null`) since backend r132, 28 November 2026 |
+| `POST` | `/:poolId/leases` | Acquire one. Body: `country`, `ipType?`, `source?` (`mbl` carrier modems, `peer`, or `any`), `carrier?`, `asn?` (peers only), `city?`, `state?` (match only a device whose location is proven stable; the gateway's own `-city-` / `-state-` routing matches peers only), `idleTtlSec?`, `failover?` |
 | `POST` | `/leases/:leaseId/rotate` | Move the lease to a different device in the same country, now |
 | `POST` | `/leases/:leaseId/extend` | Change the idle keep-window |
 | `DELETE` | `/leases/:leaseId` | Release back to the pool |
@@ -115,6 +134,14 @@ scoped to the calling user's own pool. Traced to
 Rate limits observed in the controller: acquire 20/min, rotate 10/min. Rotation
 also carries a per-lease hourly budget — exceeding it returns `409` with a
 "rotated too many times in the last hour" message.
+
+Acquire refuses with `409` when no matching device is free. When a reservation
+would take one of the last free devices of a country, the `409` body is coded
+(backend r140, 1 December 2026): `error: "reserve_capacity_pending"`, or
+`"reserve_peer_capacity_pending"` when only modems may still be taken there.
+Its `message` names the next step (another country, a Private modem, or asking
+Proxies.sx to set that country up for the order) and never a device count.
+Branch on `error`, show `message`.
 
 ### Idle window
 
@@ -213,8 +240,10 @@ Then confirm the *hold* by repeating it. With a live lease you should keep
 landing on the same device. If the address changes, check in this order:
 
 1. Is the lease still live? A lapsed lease fails closed — you would be seeing
-   an error, not a different IP.
-2. Was `failover: strict` set? If not, a brief device outage substitutes an
-   unreserved endpoint and returns `200`. **This is the usual answer.**
+   an error (`E_LEASE_ENDED`), not a different IP.
+2. Did the lease move? Read `lastFailover` and `rotateCount` in the lease
+   list: after a device outage of a few minutes a lease that is not `strict`
+   is moved to a fresh device, and an `auto*` rotation mode moves it on
+   schedule. Either way the IP changes with the device.
 3. Neither? Then it is carrier CGNAT re-NATting a held device — expected on
    mobile, rare on residential.

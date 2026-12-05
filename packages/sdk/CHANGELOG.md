@@ -7,12 +7,28 @@ semver from 0.3.0 onwards (the public surface is everything exported from
 
 ## Unreleased
 
+- Docs only: synced against the live platform (backend r146 `6bc9aa43`, gateway `ca2c21543`) on 5 December 2026.
+  No SDK runtime change (one JSDoc correction, below). In [the DSL reference](../../docs/USERNAME-DSL.md): per-account defaults are 2,000 concurrent
+  connections and 5,000 sessions (was 500 / 1,000); new refusal codes `E_LEASE_ENDED` (a released or ended
+  Reserved IP, was `E_NO_STOCK_COUNTRY`) and `E_SESSION_EXIT_GONE` (a never-switch session whose device is gone),
+  both 502 with a `Retry-After` that starts at 30 s; both ports take HTTP and SOCKS5, so `E_WRONG_PORT` is now only
+  for other protocols; the 407 status line names the reason; one credential may hold 32 of its own connections on
+  one modem through a held session; held peers re-pin on a relay 503 or 504; two `-sid-` values are not two devices.
+  [Reserved IPs](../../docs/RESERVED-IPS.md): a leased device that goes offline is refused, never served from shared
+  stock, and the lease then moves to a fresh device unless it is `strict` (the earlier "offline-substitutable"
+  text was wrong); `lastFailover` on lease rows; coded `409` refusals. [Private Pool](../../docs/PRIVATE-POOL.md):
+  same per-GB price, no reservation fee, exclusivity per device through Reserved IPs. Mail ports: the gateway's
+  global switch was off when last read (4 December 2026).
+  `BuildProxyUrlOpts.pin` JSDoc: an unresolvable `lease` pin is refused, never routed to shared selection (only
+  `port` / `device` pins fall back).
+
 - `PoolAccessKey.unlockedPorts` and `unlockedPorts` on create/update inputs (`[465]`, `[587]`, `[465, 587]` or
   `null`), `MAIL_SUBMISSION_PORTS`, `MailSubmissionPort`, `poolKeys.mailPorts()`
   (`GET /v1/reseller/pool-keys/mail-ports`, typed `MailPortsState`: `unlockable`, `switchOn`, `rules`, `limits`,
   per-key figures) and `poolKeys.mailTunnels()` (`GET /v1/reseller/pool-keys/mail-ports/tunnels`, typed
   `MailTunnelPage`). Mail ports are closed on every key unless enabled for the reseller account by Proxies.sx and
-  then set per key (platform backend r116, gateway 60bb8c536, live since 2026-11-18). See
+  then set per key (platform backend r116, gateway 60bb8c536, deployed 2026-11-18; the gateway's global mail switch
+  was off when last read on 4 December 2026, which refuses 465 and 587 on every key). See
   [mail ports](../../SKILL.md#mail-ports-465--587--off-by-default-per-key).
 
 - Docs only: the reseller API can set the prefix of the pool keys you mint

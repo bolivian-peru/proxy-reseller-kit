@@ -1,16 +1,29 @@
-# Private Pool - reserve dedicated capacity
+# Private Pool - scoped credentials and Reserved IPs
 
 **Choose the pool explicitly in every connection setup.** Do not rely on the SDK's `mbl` default; use the intended pool and matching stock scope. See [pool selection](./USERNAME-DSL.md#choose-the-pool-explicitly), including residential-only filtering and the `safe` PAK override.
 
+> **Synced with the live product on 5 December 2026.** Earlier revisions of this
+> guide described a quote-based allocation with a monthly reservation fee, and a
+> modem pool "pulled out of the shared pool". Neither matches the platform today:
+> a Private Pool has the same per-GB price and no reservation fee, its devices
+> are shared unless you reserve them, and exclusivity is per device, through
+> [Reserved IPs](./RESERVED-IPS.md). The canonical API contract is
+> [agents.proxies.sx/private-pool/skill.md](https://agents.proxies.sx/private-pool/skill.md).
+
 The shared Pool Gateway is first-come, first-served across every online device.
-**Private Pool** reserves a private allocation of devices on the *same* gateway, so
-a customer gets isolation and predictable capacity instead of competing for the
-shared pool. This guide covers what it is, how it is priced, how the request flow
-works, and how a reseller offers it to their own customers.
+A **Private Pool** is a named slice of the *same* gateway with its own credential,
+its own country list and its own usage series, plus optional **Reserved IPs**:
+specific devices held for one customer so nobody else routes through them. This
+guide covers what it is, how it is priced, how a pool is created, and how a
+reseller offers it to their own customers.
+
+A whole dedicated 4G/5G modem with unlimited traffic, rented per day, week or
+month, is a different product: a **Private modem**
+([client.proxies.sx/private-modems](https://client.proxies.sx/private-modems)).
 
 Everything here uses the same endpoint (`gw.proxies.sx:7000` HTTP / `:7001`
-SOCKS5), the same `pak_` keys, and the same username DSL you already know - only
-the device allocation changes.
+SOCKS5), the same kind of `pak_` key, and the same username DSL you already know -
+only the credential's scope changes.
 
 ---
 
@@ -18,10 +31,13 @@ the device allocation changes.
 
 Point a customer at Private Pool when they say any of:
 
-- "I need the same IPs/devices to myself - no neighbours on them."
-- "I need guaranteed capacity in country X, not whatever is free right now."
-- "I've outgrown the shared pool and want committed supply for a project."
+- "I need specific devices to myself - no neighbours on them." (Reserved IPs)
+- "I need N sessions on N different devices." (N Reserved IPs)
+- "I want a separate credential and usage per project or customer."
 - "I want an enterprise / dedicated tier."
+
+A customer who needs a whole modem with unlimited traffic wants a Private modem
+instead.
 
 If they just want to start using proxies, the shared pool (self-serve `pak_`
 minting) is the right first step - Private Pool is the premium tier on top.
@@ -30,38 +46,38 @@ minting) is the right first step - Private Pool is the premium tier on top.
 
 ## Two pool types
 
-Private Pool comes in two flavours. Both are reserved to one customer, use the
-same gateway and DSL, and bill traffic identically - they differ in what is
-reserved and how exclusive it can be.
+A pool routes under one network token. Both types use the same gateway and DSL
+and bill traffic identically; they differ in which devices the credential
+selects from.
 
 | | `-mbl-` private (Modem pool) | `-peer-` private (Peer network) |
 |---|---|---|
-| What you reserve | Dedicated 4G/5G mobile modems, **pulled out of the shared pool and exclusively yours** for the term | **Committed capacity** on the peer network - a guaranteed share under your own credentials (community-shared devices, so not locked hardware) |
+| What the credential selects | Carrier 4G/5G modems | Devices on the peer network |
 | Coverage | Check `pools.mbl` for current carrier-modem stock (`ge` is Georgia) | [Current peer country stock](https://api.proxies.sx/v1/gateway/pool/stock) in `pools.peer` |
 | IP behaviour | Most stable exit behaviour; `-sid-` + `-rot-sticky` pins the modem (the carrier may still re-issue the IP) | IPs rotate naturally on the carrier - great when you *want* rotation |
-| Best for | Held sessions, consistent throughput, full isolation | Wide country reach, high-volume rotating workloads |
-| Exclusivity | Full - no other customer routes through your modems | Committed, not exclusive - peers stay part of the shared community network |
+| Best for | Held sessions, consistent throughput | Wide country reach, high-volume rotating workloads |
+| Exclusivity | Per device, through Reserved IPs | Per device, through Reserved IPs |
 
-**Be honest with customers about the peer type:** a private peer allocation is
-*committed capacity*, not reserved hardware. Only the modem pool is pulled out of
-the shared pool exclusively. Never promise a peer customer "your own devices no one
-else touches" - that is the modem pool.
+**Be honest with customers:** a pool is a scoped credential on shared devices.
+Never promise "the whole pool is yours" or "devices no one else touches" for a
+pool as such. What *is* exclusive is a Reserved IP.
 
-**The one exception: Reserved IPs.** A *lease* holds one specific device -
-including a peer device - exclusively for one customer, and the credential
-(`-pin-lease-<id>`) keeps pointing at it across rotations. A lease can also be
-rotated to a different device on demand; that moves the device, and therefore the
-exit IP, but it is not a carrier-level IP reset (peers do not expose one).
-**Default leases are offline-substitutable** - if the leased device drops, the
-customer silently gets an unreserved one unless the lease was acquired with
-`failover: 'strict'`. Full guide: [`RESERVED-IPS.md`](./RESERVED-IPS.md).
+**Reserved IPs.** A *lease* holds one specific device - modem or peer -
+exclusively for one customer, and the credential (`-pin-lease-<id>`) keeps
+pointing at it across rotations. A lease can also be rotated to a different
+device on demand; that moves the device, and therefore the exit IP, but it is not
+a carrier-level IP reset (peers do not expose one). A leased device that goes
+offline is **never** replaced with shared stock: the line is refused, and after
+a few minutes the lease moves to a fresh device in the same scope unless it was
+acquired with `failover: 'strict'`, which waits for the original device. Full
+guide: [`RESERVED-IPS.md`](./RESERVED-IPS.md).
 
 ---
 
 ## Pricing
 
-Traffic is priced exactly like the shared pool. The only thing Private Pool adds is
-a **monthly reservation fee**.
+Traffic is priced exactly like the shared pool: **same per-GB price, no
+reservation fee**, including for Reserved IPs.
 
 **Traffic: $4.00/GB base**, with volume discounts on the **size of a single order**,
 billed only as used from the same GB balance that covers both pools:
@@ -99,48 +115,48 @@ Premium / Plus / Standard tiers). The tier list and whether it is in force come
 from `pricing` in `GET /v1/gateway/pool/stock` — read it, do not copy it. A
 `pak_` cap still counts raw GB carried.
 
-**Reservation fee: monthly, custom-quoted** per country and pool size. This is the
-only Private-Pool-specific cost, and it is confirmed in the quote - requesting a
-pool never charges anything.
+There is no Private-Pool-specific fee. A pool built from balance draws on the
+account balance at the country rate, like the shared pool; a purchase-funded
+pool counts raw GB against its own cap in every country.
 
 > Live pricing is always authoritative at [client.proxies.sx](https://client.proxies.sx)
-> and [api.proxies.sx/v1/x402/pricing](https://api.proxies.sx/v1/x402/pricing).
+> and in `pricing` of [`GET /v1/gateway/pool/stock`](https://api.proxies.sx/v1/gateway/pool/stock).
 > The tiers above mirror the shared-pool volume discounts, per-order semantics included.
 
-For enterprise volumes, both the reservation fee and the per-GB wholesale rate are negotiable. Request a quote and we will price the whole allocation, traffic included, for your committed volume.
+For enterprise volumes the per-GB wholesale rate is negotiable: ask Proxies.sx
+with your countries and monthly volume.
 
 ---
 
-## The request flow
+## Creating a pool
 
-Two ways in. A pool **funded from your existing account GB** is instant: the
-`/private-pool` page's "build from balance" path mints the pool's credential on
-the spot and meters it against your account balance (no purchase, no quote).
-An allocation of **reserved hardware** is quote-based — reserving real devices
-needs a live capacity check first. That flow:
+Two ways in, both at [client.proxies.sx/private-pool](https://client.proxies.sx/private-pool)
+or through the API with your `psx_` key:
 
-1. **Configure** at [client.proxies.sx/private-pool](https://client.proxies.sx/private-pool):
-   pool type (modem or peer), pool size (10-200+ devices), countries, term, and an
-   expected monthly-GB estimate for the cost preview.
-2. **Request** - submitting opens a reservation request. No charge.
-3. **We confirm** live availability in the chosen countries and return a quote
-   (reservation fee + the standard $4/GB traffic) - usually within one business day.
-4. **Provision** - once accepted, the allocation goes live on the same gateway,
-   scoped to the customer's credentials.
+1. **From balance (instant).** `POST /v1/private-pool/build-from-balance` mints
+   the pool's credential on the spot and meters it against the account's GB
+   balance. Its `dedicatedGb` is a display-only earmark; the owner can change it
+   with `PATCH /v1/private-pool/:id/dedicated-gb` `{ "gb": <1-100000> }` (backend
+   r140, 1 December 2026). The real limit is the account balance.
+2. **From a purchase.** `POST /v1/private-pool/requests` files the configuration
+   (`poolType`, `deviceCount`, `countries`; status `requested`, and it opens a
+   ticket), then `POST /v1/private-pool/:id/activate` claims a paid GB purchase
+   made in the last 30 minutes and mints the credential, capped at that purchase.
 
-While the private allocation is being set up, the customer can already use that same
-capacity on the shared pool today - the private allocation just makes it exclusively
-theirs.
+Then reserve the devices the customer needs as Reserved IPs, one lease per
+device. Before you scope a pool to a country, read that country's live count in
+`GET /v1/gateway/pool/stock`: scoping beyond it is the most common cause of "my
+private pool does not work".
 
 ---
 
 ## Connecting (username DSL)
 
 Same gateway, same `pak_` key - the pool token selects the network, everything else
-in the DSL works scoped to the allocation:
+in the DSL works scoped to the pool:
 
 ```bash
-# Modem pool (dedicated, most stable)
+# Modem pool (carrier modems, most stable)
 curl -x "http://psx_ACCOUNT-mbl-us-sid-worker01-rot-sticky:pak_KEY@gw.proxies.sx:7000" https://api.ipify.org
 
 # Peer network (wide coverage, rotating mobile IPs)
@@ -179,19 +195,20 @@ requested from a special endpoint. Step-by-step build guide, including exactly
 which guarantees the gateway enforces and which are yours to honour:
 **[`PRIVATE-POOL-BUILD.md`](./PRIVATE-POOL-BUILD.md)**.
 
-**Or relay it to us** for allocations that need real reserved hardware
-(Reserved-IP leases, by contrast, you can run yourself from a Private Pool on
-your own account — see [`RESERVED-IPS.md`](./RESERVED-IPS.md)). Then it is quote-based
-rather than self-serve, and you surface it as a **"request a quote" /
-"contact us"** action rather than a checkout button:
+**Or run it from your own account.** Reserved-IP leases come from a Private
+Pool on your own Proxies.sx account, and you hand each customer the leases you
+reserved for them — see [`RESERVED-IPS.md`](./RESERVED-IPS.md). For large or
+unusual requests, surface a **"request a quote" / "contact us"** action rather
+than a checkout button:
 
 - Add a "Private Pool / Dedicated capacity" card to your storefront that collects the
-  customer's countries, rough pool size, and monthly volume, then relays the request
+  customer's countries, number of devices, and monthly volume, then relays the request
   to you (or straight to Proxies.sx).
-- Use it for customers who outgrow the shared pool, need committed capacity in
-  specific countries, or ask for isolation/SLAs.
+- Use it for customers who outgrow the shared pool, need held devices in specific
+  countries, or ask for isolation/SLAs. A customer who needs a whole modem with
+  unlimited traffic is a Private modem customer.
 - Your margin model is the same as the shared pool - you set retail on top of the
-  wholesale reservation + $4/GB traffic.
+  $4/GB traffic (less any wholesale rate you have agreed).
 
 ---
 
@@ -201,15 +218,15 @@ Private Pool customers frequently want more than raw proxies. Proxies.sx builds
 **custom data-collection software, scrapers, account-management flows, and automated
 pipelines** directly on top of a private pool, developed with the customer as they
 scale. If a customer's request is really "I need the outcome, not just the IPs,"
-flag it with their reservation and it gets scoped alongside the quote.
+flag it with their request and it gets scoped alongside the quote.
 
 ---
 
 ## Honest FAQ
 
-**Is a peer allocation exclusive?** No. Only the modem pool is pulled out of the
-shared pool exclusively. A private peer allocation is committed capacity on the
-shared community network.
+**Is a pool exclusive?** Not as a whole, for either type. A pool is a scoped
+credential on shared devices; a Reserved IP is the exclusive part, one device per
+lease.
 
 **Will my IP stay fixed?** No. Mobile carriers re-issue IPs on their own schedule.
 Sticky pins the *device*, not the IP. For the most stable exit use a dedicated modem
@@ -219,12 +236,13 @@ with a sticky session; peer IPs rotate naturally (which many workloads want).
 country only, and never list exit IP addresses - in the dashboard or anywhere on the
 site. This protects the reputation of the reserved pool.
 
-**What if a device goes offline?** For the modem pool, request a replacement in the
-same country - your pool size is what you keep. Peer capacity is drawn from the live
-community pool, so individual devices come and go by nature.
+**What if a device goes offline?** Shared devices come and go with live stock, and
+the gateway picks another one for the next request. A Reserved IP whose device goes
+offline is refused rather than served from shared stock, and after a few minutes the
+lease moves to a fresh device in the same scope (unless it is `strict`).
 
-**How fast to go live?** Availability and pricing are confirmed within about one
-business day, then the allocation is provisioned.
+**How fast to go live?** A pool built from balance is live at once. A
+purchase-funded pool goes live when it is activated against the paid purchase.
 
 ---
 

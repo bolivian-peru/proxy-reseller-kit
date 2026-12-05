@@ -36,8 +36,8 @@ a provider contract.
 | [`docs/RESELLER-INTEGRATION-QUESTIONNAIRE.md`](./docs/RESELLER-INTEGRATION-QUESTIONNAIRE.md) | Engineering audit prompt for your AI agent plus the integration questionnaire to send back (anti-detection, DNS, sessions, errors) |
 | **[`docs/POOL-PROXY-WORKSPACE.md`](./docs/POOL-PROXY-WORKSPACE.md)** | Build the shared-pool customer page in your own style: live country/tier selection, targeting, saved settings, actual protocol tests and scoped sessions. |
 | **[`docs/USERNAME-DSL.md`](./docs/USERNAME-DSL.md)** | **The complete proxy-username grammar — all 15 tokens, hard vs soft, and what each does when nothing matches.** Start here for anything routing-related. |
-| [`docs/RESERVED-IPS.md`](./docs/RESERVED-IPS.md) | Exclusively leased devices: lifecycle, the offline-substitution caveat, how to resell it |
-| [`docs/PRIVATE-POOL.md`](./docs/PRIVATE-POOL.md) | Reserved / committed capacity as a premium tier |
+| [`docs/RESERVED-IPS.md`](./docs/RESERVED-IPS.md) | Exclusively leased devices: lifecycle, what happens when a leased device goes offline, how to resell it |
+| [`docs/PRIVATE-POOL.md`](./docs/PRIVATE-POOL.md) | Scoped credentials and Reserved IPs as a premium tier |
 | [`docs/PRIVATE-POOL-BUILD.md`](./docs/PRIVATE-POOL-BUILD.md) | **Re-create the Private Pool page + system in your own app** — build guide, and exactly which guarantees the gateway enforces vs. which are yours to honour |
 | [`docs/MIGRATION-DSL-COMPLETENESS.md`](./docs/MIGRATION-DSL-COMPLETENESS.md) | Upgrading an existing integration + every documentation correction |
 | [`docs/TWO-SIDED-DASHBOARD.md`](./docs/TWO-SIDED-DASHBOARD.md) | Admin-side vs customer-side architecture |
@@ -53,7 +53,7 @@ Long-form docs that don't belong inline with code live in the **[wiki](https://g
 - [Integration Paths](https://github.com/bolivian-peru/proxy-reseller-kit/wiki/Integration-Paths) — A/B/C/D decision tree
 - [Sticky Sessions and Rotation](https://github.com/bolivian-peru/proxy-reseller-kit/wiki/Sticky-Sessions-and-Rotation) ⭐ — what "sticky" actually guarantees on mobile carriers
 - [Pak Key Lifecycle](https://github.com/bolivian-peru/proxy-reseller-kit/wiki/Pak-Key-Lifecycle) — mint, top-up, rotate, revoke
-- [Private Pool](https://github.com/bolivian-peru/proxy-reseller-kit/wiki/Private-Pool) — reserve dedicated modem or committed peer capacity (balance-funded instantly, or quote-based for reserved hardware)
+- [Private Pool](https://github.com/bolivian-peru/proxy-reseller-kit/wiki/Private-Pool) — scoped credentials and Reserved IPs (balance-funded instantly, or activated against a GB purchase)
 - [x402 and Wallet Setup](https://github.com/bolivian-peru/proxy-reseller-kit/wiki/x402-and-Wallet-Setup) — accept USDC from AI agents
 - [Troubleshooting](https://github.com/bolivian-peru/proxy-reseller-kit/wiki/Troubleshooting) — flat error catalog
 - [Glossary](https://github.com/bolivian-peru/proxy-reseller-kit/wiki/Glossary) — every term defined
@@ -144,62 +144,68 @@ The reseller kit exposes the pool toggle in `<PoolSessionSpawner>`; `<PoolPortal
 - Every HTTP refusal on `:7000`, including the 407 auth refusals (`E_AUTH_REQUIRED`, `E_AUTH_INVALID`, `E_BALANCE_EXHAUSTED`, `E_CAP_EXCEEDED`), carries the stable code in the `X-Proxies-Error-Code` header and the body `CODE: message (req: uuid)`. Branch on the header. SOCKS5 has no headers: it returns a SOCKS reply code, and balance or cap refusals fail SOCKS auth. Full table: [error codes](./docs/USERNAME-DSL.md#error-codes-you-will-see).
 - Back off on refusals and honour `Retry-After` (30 s on `E_NO_STOCK_COUNTRY`). After 10 identical refusals of one credential in a minute for no stock, balance exhausted or key cap, the gateway answers that refusal immediately for a few seconds without re-checking, so a tight retry loop learns nothing. Fix the cause (top up, raise the cap, choose another country or pool), then retry.
 - `-rot-ondemand` with a `-sid-` now gives a different endpoint on every new connection, on `peer` and `mbl`, whenever another one matches. `-rot-sticky` keeps its binding as before.
+
+**Since then (gateway `fc3a1db05`, 26 November, through `ca2c21543`, live since 4 December 2026).**
+
+- Two new refusal codes, both 502 with a `Retry-After` that starts at 30 s: `E_LEASE_ENDED` (the Reserved IP a `-pin-lease-` names is released or ended; this used to be `E_NO_STOCK_COUNTRY`) and `E_SESSION_EXIT_GONE` (a `-failover-strict` or `-failover-samenode` session whose device is offline or off sale; a new `-sid-` gets another device). White-label names: `reservation_ended`, `session_exit_gone`.
+- Either port serves either protocol: the first byte decides, so an HTTP request on `:7001` or a SOCKS5 handshake on `:7000` is served. `E_WRONG_PORT` remains only for other protocols on `:7000`, such as SOCKS4; `:7001` closes those without a code.
+- Per-account defaults are 2,000 concurrent connections and 5,000 sessions. One credential may hold 32 of its own connections on one modem through a held session or a pin; past that, `429 E_RATE_LIMITED_CONN` asks for more `-sid-` values (a rotating session moves to another modem instead).
 - Exits rated low on IP reputation (block lists, hosting ranges) were taken off sale on 13 November 2026. Stock counts show only what is on sale.
 
 ---
 
-## Private Pool - reserve dedicated capacity
+## Private Pool - scoped credentials and Reserved IPs
 
-The shared pool is first-come, first-served. **Private Pool** reserves a private
-allocation of devices on the same gateway (`gw.proxies.sx:7000` HTTP / `:7001`
-SOCKS5) for isolation and predictable capacity: either **dedicated `-mbl-` modems**
-pulled out of the shared pool and exclusively yours for the term, or **committed
-`-peer-` capacity** - a guaranteed share of the community network under your own
-credentials (not exclusive hardware; peers stay community-shared by nature). Same
-`pak_` keys, same username DSL (`-sid-`, `-rot-`, `-city-`, `-state-`, `-carrier-`), just
-scoped to your allocation - switching the pool token is the whole integration.
+The shared pool is first-come, first-served. A **Private Pool** is a named slice of
+the same gateway (`gw.proxies.sx:7000` HTTP / `:7001` SOCKS5) with its own `pak_`,
+its own country list and its own usage series, routed as `-mbl-` (carrier modems) or
+`-peer-` (peer network). Same username DSL (`-sid-`, `-rot-`, `-city-`, `-state-`,
+`-carrier-`), just scoped to the pool - switching the pool token is the whole
+integration. A pool's devices are shared; the exclusive part is a **Reserved IP**, one
+device held for one customer.
 
 Traffic pricing is identical to the shared pool: the country-tier prices above ($0.75 / $1.50 / $4.00 per GB) with the standard volume
 tiers (-10% from 25 GB, -20% from 50 GB, -30% from 100 GB, -40% from 250 GB). **The
 tier comes from the size of a single order, not a monthly total** — 25 orders of
 10 GB earn 0%; one order of 250 GB earns 40%. Billed only as used from the same GB
-balance that covers both pools ([full table](./docs/PRIVATE-POOL.md#pricing)). The only
-addition is a **monthly reservation fee**, quoted per country and pool size. A pool
-funded from your existing account GB is built instantly at
-[client.proxies.sx/private-pool](https://client.proxies.sx/private-pool); an
-allocation of reserved hardware is quote-based - reserving real devices needs a
-capacity check - so you configure and request it on the same page, availability
-and price are confirmed within about one business day, then the allocation is
-provisioned. Requesting never charges anything.
+balance that covers both pools ([full table](./docs/PRIVATE-POOL.md#pricing)). **There
+is no reservation fee**, Reserved IPs included. A pool funded from your existing
+account GB is built instantly at
+[client.proxies.sx/private-pool](https://client.proxies.sx/private-pool); a
+purchase-funded pool is filed as a request and activated against a paid GB purchase.
+A whole dedicated modem with unlimited traffic is a different product, a Private modem
+([client.proxies.sx/private-modems](https://client.proxies.sx/private-modems)).
 
-**Programmatic quality tier (v0.9.0+).** For a modem-only allocation you can
-self-provision without a capacity reservation, mint a `pak_` key with
+**Programmatic quality tier (v0.9.0+).** For a modem-only product you can
+self-provision without a Private Pool, mint a `pak_` key with
 `qualityTier: 'safe'` — the gateway then routes that key across production
 ProxySmart modems only (rewriting any `-peer-`/`-any-` request back to `-mbl-`).
 Pair it with the `<PrivatePoolPanel>` React component to ship a branded Private
 Pool dashboard in one drop-in. See
 [`@proxies-sx/pool-sdk`](./packages/sdk/README.md#private-pool--quality-tier-v090)
-and [`@proxies-sx/pool-portal-react`](./packages/react/README.md). Full
-device-exclusivity + committed peer capacity still go through the quote flow below.
+and [`@proxies-sx/pool-portal-react`](./packages/react/README.md). Devices held for
+one customer come from Reserved IPs on a Private Pool, below.
 
 | | `-mbl-` private | `-peer-` private |
 |---|---|---|
-| What you reserve | Dedicated 4G/5G modems, removed from the shared pool - exclusively yours for the term | Committed capacity on the peer network - guaranteed, not exclusive |
+| What the credential selects | Carrier 4G/5G modems | Devices on the peer network |
 | Coverage | Check `pools.mbl` for current carrier-modem stock | [Current peer country stock](https://api.proxies.sx/v1/gateway/pool/stock) in `pools.peer` |
 | IP behavior | Most stable; `-sid-` + `-rot-sticky` pins the modem (the carrier may still re-issue the IP) | IPs rotate naturally on the carrier - a feature for rotation use-cases |
-| Best for | Held sessions, consistent throughput, full isolation | Wide coverage, high-volume rotating workloads |
+| Best for | Held sessions, consistent throughput | Wide coverage, high-volume rotating workloads |
+| Exclusive | Per device, through Reserved IPs | Per device, through Reserved IPs |
 
-**Reserved IPs** are the exception to "peer capacity is never exclusive": a lease holds
-one specific device for one customer, and the credential (`-pin-lease-<id>`) keeps
-pointing at it across rotations. A lease can also be rotated to a different device on
-demand. **By default a leased device that goes offline is silently substituted with
-unreserved shared stock** — acquire with `failover: 'strict'` to fail closed instead.
+**Reserved IPs** hold one specific device for one customer, and the credential
+(`-pin-lease-<id>`) keeps pointing at it across rotations; N leases are N different
+devices. A lease can also be rotated to a different device on demand. **A leased
+device that goes offline is never replaced with shared stock:** the line is refused,
+and after a few minutes the lease moves to a fresh device in the same scope unless it
+was acquired with `failover: 'strict'`, which waits for the original device.
 Full guide: [`docs/RESERVED-IPS.md`](./docs/RESERVED-IPS.md).
 
-For resellers, Private Pool is the natural **premium / enterprise tier**: since it is
-quote-based rather than self-serve pak minting, surface it as a "request a quote" /
-"contact us" flow and relay the request - a good fit for customers who outgrow the
-shared pool or need committed capacity in specific countries. Proxies.sx also builds
+For resellers, Private Pool is the natural **premium / enterprise tier**: run Reserved
+IPs from a pool on your own account, and surface a "request a quote" / "contact us"
+flow for large or unusual requests - a good fit for customers who outgrow the shared
+pool or need held devices in specific countries. Proxies.sx also builds
 custom data-collection software, scrapers, and automation pipelines on top of a
 private pool as customers scale. As everywhere on the platform, exit IPs are never
 listed - availability is reported as device counts per country only. Details:
@@ -475,7 +481,7 @@ const key = await proxies.poolKeys.create({
 const url = proxies.buildProxyUrl(key.key, { pool: 'peer', country: 'us', rotation: 'sticky' });
 ```
 
-Details: [SDK README](./packages/sdk/README.md). Time-bounded credits via `expiresAt` are documented in [SKILL.md](./SKILL.md#time-bounded-credits-with-expiresat-v020).
+Details: [SDK README](./packages/sdk/README.md). Time-bounded credits via `expiresAt` are documented in [SKILL.md](./SKILL.md#path-c--just-the-sdk-any-jsts-server).
 
 ### Not on JavaScript? You can still integrate
 
