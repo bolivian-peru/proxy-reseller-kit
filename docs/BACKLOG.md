@@ -94,14 +94,14 @@ Two paired distribution plays. Goal: move new-reseller onboarding from "clone th
 
 **Items:**
 
-- **`create-pool-portal` CLI** — `npm create pool-portal` scaffold for a full Next.js reseller app with auth, Stripe, dashboard. Currently a Phase-2 placeholder in `apps/`. **Unblocks the extension** — the slash command is a thin orchestrator over this CLI.
+- **`create-pool-portal` CLI** — `npm create pool-portal` scaffold for a full Next.js reseller app with auth, Stripe, dashboard. Currently a Phase-2 placeholder in `apps/`. **Unblocks the extension** — the slash command is a small orchestrator over this CLI.
 - **`spec-kit-proxy-reseller-kit` extension** — ships ~7 slash commands (`/poolkit.scaffold`, `/poolkit.audit-integration`, `/poolkit.upgrade`, `/poolkit.add-payment`, `/poolkit.add-pak-key-flow`, `/poolkit.add-webhook`, `/poolkit.add-customer-dash`) plus templates for spec-kit's constitution / spec / plan / tasks artifacts. Lives in `packages/spec-kit-extension/` (monorepo, not sibling repo).
 - **Companion preset** — `spec-kit-proxy-reseller-kit-preset` overrides spec-kit defaults with reseller-shaped templates. Independent of the extension; users can install one without the other.
 
 **Source:** Spec-kit analysis 2026-05-03. Full plan: [`../SPEC-KIT-EXTENSION-PLAN.md`](../SPEC-KIT-EXTENSION-PLAN.md). Includes architecture, build sequence, version-pinning matrix, distribution strategy, success metrics, and decision log.
 
 **Status:** Design captured, work deferred. **Trigger conditions** (any one fires → move to active):
-1. `create-pool-portal` ships standalone (the extension is a thin orchestrator over it).
+1. `create-pool-portal` ships standalone (the extension is a small orchestrator over it).
 2. A reseller asks "do you have a spec-kit extension?" — signals demand from the right cohort.
 3. Competing "white-label proxy" extension lands in `github/spec-kit` community catalog. Defend the slot.
 4. ≥ 5 production resellers AND > 4 hours/month spent on per-reseller onboarding. Time to systematize.

@@ -570,7 +570,7 @@ Cap suspension is independent of purchasing more allowance. Apply an authorized 
 
 ### Country limits on a key (platform, verified 2026-11-17)
 
-`allowedCountries` (ISO-2 list, 1-250) and `allowedTiers` (`1` Premium, `2` Plus, `3` Standard) are accepted on mint and `PATCH` over REST (the SDK has no typed field for them yet). A country is allowed when it is listed or its tier is listed; `null` removes the limit, an omitted field leaves it, `[]` is refused. The gateway then refuses, with `403 E_COUNTRY_NOT_ALLOWED`, any route outside the limit and any that could leave it: `-any` as the country, `-pin-`, `-failover-any`, `-failover-samenode`. `GET /v1/reseller/pool-keys/:id/usage` splits usage `byTier` and `byCountry`.
+`allowedCountries` (ISO-2 list, 1-250) and `allowedTiers` (`1` Premium, `2` Plus, `3` Standard) are accepted on mint and `PATCH` (typed in the SDK from 0.15.2; over REST in any version). A country is allowed when it is listed or its tier is listed; `null` removes the limit, an omitted field leaves it, `[]` is refused. The gateway then refuses, with `403 E_COUNTRY_NOT_ALLOWED`, any route outside the limit and any that could leave it: `-any` as the country, `-pin-`, `-failover-any`, `-failover-samenode`. `GET /v1/reseller/pool-keys/:id/usage` splits usage `byTier` and `byCountry`.
 
 Billing note: a reseller account opened from 2026-11-16 burns 1 GB of balance per GB in every country, so `capMode: 'balance'` counts the same as `'raw'` there; accounts opened earlier keep country-tier billing unless changed for them.
 
@@ -582,7 +582,7 @@ Every mint and update must carry a **positive** `trafficCapGB`. This is enforced
 |---|---|---|
 | `trafficCapGB: 10` | ✅ minted | ✅ minted |
 | `trafficCapGB` omitted / `null` | ❌ `400` — *"An unlimited pool-access-key requires a partner account. Set a GB cap for this key."* | ✅ uncapped |
-| `trafficCapGB: 0` or negative | ❌ `400` — *"Pool-access-key GB cap must be between 1 and N"* | exempt |
+| `trafficCapGB: 0` or negative | ❌ `400` — DTO validation (`@Min(1)`) | ❌ also `400` (the DTO runs first) |
 | `trafficCapGB: 0.5` (any fraction) | ❌ `400` — DTO validation is `@IsInt() @Min(1) @Max(100000)`; it never reaches the service check | ❌ **also 400** — the DTO runs first, so partners aren't exempt from *this* one |
 | `trafficCapGB` > `RESELLER_MAX_PAK_CAP_GB` (default 1000) | ❌ same `400` | exempt |
 

@@ -5,6 +5,19 @@ All notable changes to this package are documented here. The format is based on
 semver from 0.3.0 onwards (the public surface is everything exported from
 `dist/index.d.ts`).
 
+## 0.15.2 — 2026-12-05
+
+- `allowedCountries` and `allowedTiers` on `PoolAccessKey` and on the `create` / `update` inputs (live on the
+  platform since 17 November 2026; earlier versions had to send them untyped). No runtime change: the SDK already
+  passed the input through as the request body.
+- Docs checked line by line against the deployed backend (r148, `459055fe`) on 5 December 2026: the per-key cap is a
+  whole number from 1 to 1,000 (the platform ceiling) and a past `expiresAt` is refused; `mailPorts()` and
+  `mailTunnels()` ship in the published package (no longer marked unreleased); the REST table lists the two mail-ports
+  routes, so it covers all 18 pool-key routes.
+- `scripts/check-reseller-routes.mjs` (repo root, daily in CI): every reseller route this kit calls or documents must
+  answer `401` without credentials (not `404`) and appear in the public reseller OpenAPI. As served today the spec lists
+  none of the pool-key routes nor `analytics/pak-usage`, so the check reports those 19.
+
 ## 0.15.1 — 2026-12-05
 
 - Docs: no supplier platform name in the README or JSDoc (`'safe'` keys route over our carrier modems); the Germany note says the `mbl` pool serves us, gb, fr, nl, pl and ge (use `peer` for `de`); the Swagger UIs are not public (403); pricing link is `GET /v1/pricing`; the carrier-stock example no longer states a country count.

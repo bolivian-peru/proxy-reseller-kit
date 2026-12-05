@@ -425,6 +425,21 @@ describe('ProxiesClient', () => {
     expect(JSON.parse((updateInit as RequestInit).body as string)).toEqual({ unlockedPorts: null });
   });
 
+  it('create and update send allowedCountries and allowedTiers in the body, null included', async () => {
+    const fetchMock = mockFetch(200, { ...KEY_FIXTURE, allowedCountries: ['us', 'gb'], allowedTiers: null });
+    const client = new ProxiesClient({
+      apiKey: 'psx_x',
+      fetch: fetchMock as unknown as typeof fetch,
+    });
+    const key = await client.poolKeys.create({ label: 'geo', trafficCapGB: 1, allowedCountries: ['us', 'gb'], allowedTiers: [1] });
+    await client.poolKeys.update('65fabc', { allowedCountries: null });
+    const [, createInit] = fetchMock.mock.calls[0]!;
+    const [, updateInit] = fetchMock.mock.calls[1]!;
+    expect(JSON.parse((createInit as RequestInit).body as string)).toMatchObject({ allowedCountries: ['us', 'gb'], allowedTiers: [1] });
+    expect(JSON.parse((updateInit as RequestInit).body as string)).toEqual({ allowedCountries: null });
+    expect(key.allowedCountries).toEqual(['us', 'gb']);
+  });
+
   // ────────────────────────────────────────────────────────────────────
   //  0.5.0: reveal + audit endpoints (Pool Access Key security hardening)
   // ────────────────────────────────────────────────────────────────────

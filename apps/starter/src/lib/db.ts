@@ -30,7 +30,7 @@ if (process.env.NODE_ENV !== 'production') {
   globalThis.__pgPool = pool;
 }
 
-/** Thin `query` wrapper — returns `rows`. */
+/** Small `query` wrapper — returns `rows`. */
 export async function query<T = Record<string, unknown>>(
   text: string,
   params?: unknown[],

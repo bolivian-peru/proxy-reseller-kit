@@ -75,7 +75,7 @@ export interface PoolSessionSpawnerProps {
    * Live per-country stock, e.g. from `usePoolStock(apiRoute).data`. When
    * provided, the country picker gains a **stock-depth signal**: each option
    * carries its routable count and depth tier, and the selected country shows
-   * a coloured tier dot plus a warning when the pool is thin.
+   * a coloured tier dot plus a warning when the pool is low.
    *
    * This matters because a bare count is not decision-grade — "2" and "244"
    * read identically as small grey numbers, so a customer picking a

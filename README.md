@@ -512,7 +512,7 @@ Endpoints (`X-API-Key` auth, [`psx_` keys minted at client.proxies.sx/account](h
 
 | Method | Path | Purpose |
 |---|---|---|
-| `POST` | `/v1/reseller/pool-keys` | Mint key. Accepts `Idempotency-Key` header (v0.3.0+) |
+| `POST` | `/v1/reseller/pool-keys` | Mint key. `trafficCapGB` is a whole number from 1 to 1,000 (ask us to raise the ceiling) and is required unless the account is a partner account; `expiresAt`, if set, must be in the future. Accepts `Idempotency-Key` header (8-128 characters `A-Z a-z 0-9 _ -`) |
 | `GET` | `/v1/reseller/pool-keys` | List keys + usage |
 | `GET` | `/v1/reseller/pool-keys/:id` | Fetch single key (v0.3.0+) |
 | `PATCH` | `/v1/reseller/pool-keys/:id` | Update label / cap / enabled / expiresAt / qualityTier / capMode / allowedCountries / allowedTiers / unlockedPorts |
@@ -530,9 +530,9 @@ Endpoints (`X-API-Key` auth, [`psx_` keys minted at client.proxies.sx/account](h
 | `GET` | `/v1/reseller/pool-keys/operations/:operationId` | Deployed in backend r86: secret-free original operation evidence |
 | `POST` | `/v1/reseller/pool-keys/:id/resume` | Deployed in backend r86: conditional sole-cap-hold resume with `{ expectedLifecycleVersion }` |
 
-The lifecycle routes were verified deployed on 4 November 2026, as recorded in the [contract](docs/SHARED-POOL-CONTRACT.md). Use SDK 0.15.0 for the corresponding client methods; SDK publication alone does not establish provider deployment. API keys need the scopes `customers:read` + `customers:write` (pool-keys), `ports:read` + `ports:write` (live sessions) and `traffic:read` (pak-usage), on an account that already holds the reseller role. The public reseller spec at [api.proxies.sx/v1/reseller/docs/openapi](https://api.proxies.sx/v1/reseller/docs/openapi) covers the sub-account / port / webhook surface and does not list these routes; the interactive Swagger UIs (`/docs/api`, `/docs/seller`) answer 401 anonymously. Also public: [api.proxies.sx/docs/gateway](https://api.proxies.sx/docs/gateway) (Pool Gateway API — Private Pool leases, x402 pool).
+The lifecycle routes were verified deployed on 4 November 2026, as recorded in the [contract](docs/SHARED-POOL-CONTRACT.md). Use SDK 0.15.0 or later for the corresponding client methods; SDK publication alone does not establish provider deployment. API keys need the scopes `customers:read` + `customers:write` (pool-keys), `ports:read` + `ports:write` (live sessions) and `traffic:read` (pak-usage), on an account that already holds the reseller role. The public reseller spec at [api.proxies.sx/v1/reseller/docs/openapi](https://api.proxies.sx/v1/reseller/docs/openapi) covers the sub-account / port / webhook surface and, as served on 5 December 2026, lists none of the 18 pool-key routes nor `analytics/pak-usage`; `node scripts/check-reseller-routes.mjs` prints the current difference and checks that every route above still exists. The interactive Swagger UIs (`/docs/api`, `/docs/seller`) are not public (403). Also public: [api.proxies.sx/docs/gateway](https://api.proxies.sx/docs/gateway) (Pool Gateway API — Private Pool leases, x402 pool).
 
-**Per-key country limits, usage split, own login (platform, verified 17 November 2026; no SDK fields yet, send them over REST):**
+**Per-key country limits, usage split, own login (platform, verified 17 November 2026; typed in the SDK from 0.15.2):**
 - `allowedCountries` (ISO-2 list) and `allowedTiers` (`1` Premium, `2` Plus, `3` Standard) on `POST` / `PATCH /v1/reseller/pool-keys[/:id]` limit where a key may route; a country is allowed when it is listed or its tier is listed, `null` removes a limit and `[]` is refused. A route outside the limit, or one that could leave it (`-any`, `-pin-`, `-failover-any`, `-failover-samenode`), answers `403 E_COUNTRY_NOT_ALLOWED`.
 - `GET /v1/reseller/pool-keys/:id/usage?days=30&countries=10` adds `byTier` and `byCountry` (top N, the rest in `otherCountries`) with raw and balance MB; traffic from before the split is `unattributedMB`.
 - A short login of your own (for example `acme`, so lines read `acme-peer-us`) is set by our team on request; see [white-label](docs/WHITE-LABEL.md#custom-login).
@@ -696,7 +696,7 @@ A: Stripe is the default rail in `apps/starter/` because it's what most reseller
 A: You need a Proxies.sx reseller API key to mint `pak_` sub-keys. Sign up at [client.proxies.sx](https://client.proxies.sx), ask us to enable reseller access on the account (it is granted by an admin, not self-serve), then mint an API key with the scopes listed above.
 
 **Q: What's my cost structure?**
-A: You pay Proxies.sx wholesale (current rates + volume tiers in your [client.proxies.sx](https://client.proxies.sx) dashboard). You set your retail price. Typical markups on resold mobile proxies are 2–5×. Stripe takes 2.9% + 30¢ per transaction on top.
+A: You pay Proxies.sx wholesale (current rates + volume tiers in your [client.proxies.sx](https://client.proxies.sx) dashboard). You set your retail price. Stripe takes 2.9% + 30¢ per transaction on top.
 
 Larger resellers can negotiate custom wholesale pricing. The published country-tier prices ($0.75 / $1.50 / $4.00 per GB) and volume tiers are the self-serve list rates (live in `GET /v1/gateway/pool/stock` → `pricing`); from 1 TB prepaid we quote from $0.50/GB on the peer pool; your wholesale rate is per agreement and is not published by any endpoint. If you are moving serious volume or want committed pricing, contact us.
 

@@ -120,12 +120,12 @@ scope to add.
 
 | Method | Returns | Description |
 |---|---|---|
-| `create({ label, trafficCapGB?, qualityTier?, expiresAt?, unlockedPorts?, idempotencyKey? })` | `PoolAccessKey` | Mint a new key. `trafficCapGB` is a whole number of 1 or more and is required unless the account is a partner account (omitting it returns `400`) |
+| `create({ label, trafficCapGB?, qualityTier?, capMode?, expiresAt?, allowedCountries?, allowedTiers?, unlockedPorts?, idempotencyKey? })` | `PoolAccessKey` | Mint a new key. `trafficCapGB` is a whole number from 1 to 1,000 (the platform ceiling; ask support to raise it) and is required unless the account is a partner account (omitting it returns `400`); a past `expiresAt` returns `400` |
 | `list()` | `PoolAccessKey[]` | List all your keys with usage |
-| `mailPorts()` (Unreleased) | `MailPortsState` | Which mail ports (465, 587) your account may unlock on keys (`unlockable: []` when not enabled), `switchOn`, `rules`, `limits` and each mail key's figures. Until an npm release carries it, call `GET /v1/reseller/pool-keys/mail-ports`. See [mail ports](../../SKILL.md#mail-ports-465--587--off-by-default-per-key) |
-| `mailTunnels({ keyId?, before?, limit? })` (Unreleased) | `MailTunnelPage` | Your keys' mail connections, newest first (90 days; `limit` 1-200, default 50; page with `before: page.nextBefore`). Until an npm release carries it, call `GET /v1/reseller/pool-keys/mail-ports/tunnels` |
+| `mailPorts()` | `MailPortsState` | Which mail ports (465, 587) your account may unlock on keys (`unlockable: []` when not enabled), `switchOn`, `rules`, `limits` and each mail key's figures (`GET /v1/reseller/pool-keys/mail-ports`). See [mail ports](../../SKILL.md#mail-ports-465--587--off-by-default-per-key) |
+| `mailTunnels({ keyId?, before?, limit? })` | `MailTunnelPage` | Your keys' mail connections, newest first (90 days; `limit` 1-200, default 50; page with `before: page.nextBefore`; `GET /v1/reseller/pool-keys/mail-ports/tunnels`) |
 | `get(keyId)` | `PoolAccessKey` | Fetch a single key by id |
-| `update(keyId, { label?, enabled?, trafficCapGB?, qualityTier?, expiresAt?, unlockedPorts? }, { idempotencyKey? }?)` | `PoolAccessKey` | Update supported fields; shared-key resume requires the separate conditional route |
+| `update(keyId, { label?, enabled?, trafficCapGB?, qualityTier?, capMode?, expiresAt?, allowedCountries?, allowedTiers?, unlockedPorts? }, { idempotencyKey? }?)` | `PoolAccessKey` | Update supported fields; shared-key resume requires the separate conditional route |
 | `topUp(keyId, { addTrafficGB?, extendDays?, idempotencyKey? })` | `PoolAccessKey` | Atomically extend cap and/or expiry — use this for top-up flows. `addTrafficGB` is a whole number of 1 or more and is ignored on an uncapped (partner) key. A top-up keeps holds and does not resume a disabled key |
 | `regenerate(keyId, { idempotencyKey? }?)` | `PoolAccessKey` | Change the stored secret; caches and existing sockets prevent an immediate revocation guarantee |
 | `reveal(keyId)` (v0.5.0+) | `PoolAccessKey` | Audit-logged unmask. Records a `reveal` event server-side. Use in customer-facing dashboards instead of displaying `key` from `list()` |
@@ -632,11 +632,12 @@ This SDK is a small wrapper around a public REST API. Any language with an HTTP 
 | `POST` | `/v1/reseller/pool-keys` | Mint a `pak_` key for a customer |
 | `GET` | `/v1/reseller/pool-keys` | List your keys with usage |
 | `GET` | `/v1/reseller/pool-keys/:keyId` | Fetch a single key (v0.3.0+) |
-| `PATCH` | `/v1/reseller/pool-keys/:keyId` | Update label / cap / enabled / expiresAt |
+| `PATCH` | `/v1/reseller/pool-keys/:keyId` | Update label / cap / enabled / expiresAt / qualityTier / capMode / allowedCountries / allowedTiers / unlockedPorts |
 | `POST` | `/v1/reseller/pool-keys/:keyId/topup` | Atomic cap increment; expiry uses a prior read (serialize changes) |
 | `POST` | `/v1/reseller/pool-keys/:keyId/regenerate` | Rotate the stored secret; propagation has no promised fixed cutoff — see [Security](#security) |
 | `POST` | `/v1/reseller/pool-keys/:keyId/reveal` | Audit-logged unmask |
 | `GET` | `/v1/reseller/pool-keys/audit` · `/:keyId/audit` | 90-day forensic log (all keys / one key) |
+| `GET` | `/v1/reseller/pool-keys/mail-ports` · `/mail-ports/tunnels` | Mail ports your account may unlock; your keys' mail connections |
 | `GET` | `/v1/reseller/pool-keys/:keyId/usage?days=30` | Per-day MB series for one key |
 | `GET` | `/v1/reseller/analytics/pak-usage?days=30` | Daily GB across all keys + per-key breakdown (`traffic:read`) |
 | `GET` · `PUT` | `/v1/reseller/pool-keys/key-prefix` | Read / set the prefix of keys minted or regenerated afterwards (default `pak_`); no SDK method. See [custom key prefix](../../docs/WHITE-LABEL.md#custom-key-prefix) |
@@ -738,10 +739,11 @@ req.body = { label: 'customer:alice', trafficCapGB: 10 }.to_json
 resp = Net::HTTP.start(uri.host, uri.port, use_ssl: true) { |h| h.request(req) }
 ```
 
-**Spec:** the endpoint table above lists the main pool-keys routes. The public
+**Spec:** the endpoint table above lists all 18 pool-keys routes. The public
 reseller spec at [api.proxies.sx/v1/reseller/docs/openapi](https://api.proxies.sx/v1/reseller/docs/openapi)
 (LLM companion: `/v1/reseller/docs/llm`) covers the sub-account / port / pricebook /
-webhook / analytics surface and does not list these routes; the interactive Swagger
+webhook / analytics surface and, as served on 5 December 2026, does not list these routes
+(`node scripts/check-reseller-routes.mjs` from the repo root prints the current difference); the interactive Swagger
 UIs (`/docs/api`, `/docs/seller`) are not public (403). Also public:
 [api.proxies.sx/docs/gateway](https://api.proxies.sx/docs/gateway) (Pool Gateway API —
 Private Pool leases, x402 pool; JSON at `/docs/gateway-json`).
