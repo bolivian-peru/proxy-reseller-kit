@@ -217,7 +217,7 @@ const FAILOVER_OPTS: { value: LeaseFailover; label: string; hint: string }[] = [
   },
   {
     value: 'strict',
-    label: 'Never switch',
+    label: 'Stop if unavailable',
     hint: 'If the held device goes offline, requests on it are refused and the reservation waits for that exact device (if the device leaves the network for a few minutes, the reservation ends). You can still rotate it yourself.',
   },
 ];
@@ -648,7 +648,7 @@ function ReservedIps(props: ReservedIpsProps): JSX.Element {
           Two things worth knowing. First, a reservation never falls back to shared stock: while
           the held device is <em>offline</em>, requests on it are refused. After a few minutes the
           reservation moves to a fresh device (a new IP) under every setting except{' '}
-          <strong>Never switch</strong>, which waits for the original device. Second, rotating
+          <strong>Stop if unavailable</strong>, which waits for the original device. Second, rotating
           changes the device behind a reservation but never the connection string: copy it once
           and it keeps working.
         </p>

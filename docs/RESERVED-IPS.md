@@ -85,7 +85,7 @@ platform rather than in the gateway:
   replacement is free, a lease on an offline device keeps waiting, and a lease
   whose hold on the device is lost (the device left the network) ends
   (`E_LEASE_ENDED`).
-- **`strict`** ("Never switch"): the lease is never moved automatically. It
+- **`strict`** ("Stop if unavailable" on client.proxies.sx): the lease is never moved automatically. It
   waits while its device is offline, but if the hold on that device is lost for
   about three minutes (the device left the network) the lease ends. Manual and
   token rotation still work.

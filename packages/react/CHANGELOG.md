@@ -10,7 +10,7 @@ Synced against the live platform (backend r146 `6bc9aa43`, gateway `ca2c21543`) 
   The gateway has refused `-pin-lease-` requests on an offline device, rather than substituting, since August
   2026; the platform then moves the lease to a fresh device after a few minutes unless it is `strict`. The
   failover hints, the note under the list and the offline status line now say that, and `strict` is labelled
-  "Never switch". `any` and `samenode` are described as legacy values that move like `samecountry`.
+  "Stop if unavailable", as on client.proxies.sx. `any` and `samenode` are described as legacy values that move like `samecountry`.
 - **`PoolLease.lastFailover`** (`{ at, reason } | null`, optional): the latest automatic move of a lease, which
   the platform returns since backend r132 (28 November 2026). `createPoolApiHandlers` already forwarded it; it
   is now typed and covered by a test.
