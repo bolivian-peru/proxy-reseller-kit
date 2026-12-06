@@ -664,11 +664,12 @@ that key; we may also close them for the reseller account or for everyone, at an
 Base URL: `https://api.proxies.sx/v1`.
 
 **The table above is the reference for `/reseller/pool-keys/*`.** The public
-reseller spec at <https://api.proxies.sx/v1/reseller/docs/openapi> (and its LLM
-companion `/v1/reseller/docs/llm`) covers the sub-account / port / pricebook /
-webhook / analytics surface and does **not** list the pool-keys routes; the
-interactive Swagger UIs (`/docs/api`, `/docs/seller`) answer **401** anonymously
-(verified 2026-11-03), so don't send a user there. Also public:
+reseller spec at <https://api.proxies.sx/v1/reseller/docs/openapi> lists them too
+(as served on 6 December 2026), next to the sub-account / port / pricebook / webhook /
+analytics surface; `analytics/pak-usage` is still missing there, and its LLM companion
+`/v1/reseller/docs/llm` does not list the pool-key routes yet. The interactive Swagger UIs
+(`/docs/api`, `/docs/seller`) are not public (**403**, verified 6 December 2026),
+so don't send a user there. Also public:
 <https://api.proxies.sx/docs/gateway> (Pool Gateway API — Private Pool leases,
 x402 pool; JSON at `/docs/gateway-json`).
 

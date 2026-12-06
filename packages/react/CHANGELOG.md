@@ -2,6 +2,15 @@
 
 All notable changes to this package are documented here.
 
+## 0.15.3 — 2026-12-06
+
+- `<PoolSessionSpawner>` stock labels match the client.proxies.sx country picker: **Strong stock / Available /
+  On request** (both the lowest band and an empty country read "On request"; the exported `StockDepth` values are
+  unchanged, so this is not a breaking change). The hint under an on-request country asks for the countries and volume
+  needed, since devices are brought online for the order; for an empty country it adds that the URLs return 502
+  `E_NO_STOCK_COUNTRY` until then. The amber band no longer shows a warning, and the legend reads green / amber / red.
+- Released with `@proxies-sx/pool-sdk` 0.15.3 (README only).
+
 ## 0.15.2 — 2026-12-05
 
 - Released with `@proxies-sx/pool-sdk` 0.15.2 (typed per-key country limits). No component change; two source

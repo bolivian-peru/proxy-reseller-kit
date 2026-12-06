@@ -741,9 +741,10 @@ resp = Net::HTTP.start(uri.host, uri.port, use_ssl: true) { |h| h.request(req) }
 
 **Spec:** the endpoint table above lists all 18 pool-keys routes. The public
 reseller spec at [api.proxies.sx/v1/reseller/docs/openapi](https://api.proxies.sx/v1/reseller/docs/openapi)
-(LLM companion: `/v1/reseller/docs/llm`) covers the sub-account / port / pricebook /
-webhook / analytics surface and, as served on 5 December 2026, does not list these routes
-(`node scripts/check-reseller-routes.mjs` from the repo root prints the current difference); the interactive Swagger
+lists them too (as served on 6 December 2026), next to the sub-account / port / pricebook /
+webhook / analytics surface; `analytics/pak-usage` is still missing there
+(`node scripts/check-reseller-routes.mjs` from the repo root prints the difference), and the
+LLM companion `/v1/reseller/docs/llm` does not list the pool-key routes yet. The interactive Swagger
 UIs (`/docs/api`, `/docs/seller`) are not public (403). Also public:
 [api.proxies.sx/docs/gateway](https://api.proxies.sx/docs/gateway) (Pool Gateway API —
 Private Pool leases, x402 pool; JSON at `/docs/gateway-json`).

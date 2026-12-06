@@ -146,8 +146,9 @@ if (stock.total < requestedDeviceCount * 2) {
 }
 ```
 
-Show `total` per country in the picker. A country with single-digit depth should
-be visibly marked as low depth, not silently offered.
+Show `total` per country in the picker. For a country the customer needs at a
+depth the picker does not show yet, ask for the countries and volume so devices
+are brought online for the order; never offer a different country silently.
 
 ### Step 2 — Mint the capped key
 
@@ -279,7 +280,7 @@ sells, the dashboard retains.
 |---|---|---|
 | Archetype cards | "Held sessions" / "Wide coverage" / "Enterprise" — routes the user to a preset instead of making them understand the DSL | This is the conversion lever. Most buyers cannot self-serve a config. |
 | Pool type | Modem (`safe`) vs Peer (`standard`) | State the 6-country limit for modem **here**, not after purchase |
-| Country picker | Multi-select, **live depth per country** (Step 1) | Mark low-depth countries. This is the refund lever. |
+| Country picker | Multi-select, **live depth per country** (Step 1) | Show the live count per country; for a required country, ask for countries and volume so devices are brought online for the order. |
 | Size slider | Device count | Bound it by live depth |
 | Traffic estimate | GB slider → your retail price | Show *your* price, never $4 |
 | Summary + CTA | Your fee (if you charge one) + your per-GB price + term | — |
@@ -344,7 +345,7 @@ way to lose an enterprise customer.
 
 ## 8. Ship checklist
 
-- [ ] Live depth checked at configure time, low-depth countries marked
+- [ ] Live count per country checked at configure time; required countries asked for with their volume
 - [ ] Pak minted with a whole-number cap and an idempotency key tied to the pool
 - [ ] `pakId` stored; `pakKey` encrypted
 - [ ] Strings generated with unique `sid` per proxy, `ttl` ≥ the workday

@@ -121,7 +121,7 @@ If none fire by **2026-Q3**, revisit and decide whether to drop or push.
 | Stable error `code` field in API responses | reseller 0.3.1 audit (Bug 5) | Currently `requestId` is the only structured field; `code` would let receivers branch programmatically. |
 | Path namespace docs | reseller 0.3.1 audit (Bug 4) | Add a "Routes" section to packages/sdk/README.md that maps every SDK method → API path. |
 | HMAC request signing | 2026‑04‑30 audit (Block 4) | Optional, not needed until a paying reseller asks. |
-| Public OpenAPI for reseller surface | 2026‑04‑30 audit | Partly done: `GET /v1/reseller/docs/openapi` + `/llm` are public but cover sub-accounts / ports / webhooks / analytics, not `/reseller/pool-keys/*`. The kit's endpoint tables remain the pool-keys reference. |
+| Public OpenAPI for reseller surface | 2026‑04‑30 audit | Nearly done: `GET /v1/reseller/docs/openapi` + `/llm` are public and list all 18 `/reseller/pool-keys/*` routes (as served on 6 December 2026); `analytics/pak-usage` is still missing (`scripts/check-reseller-routes.mjs`). |
 
 ---
 

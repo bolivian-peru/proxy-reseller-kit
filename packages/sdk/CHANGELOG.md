@@ -5,6 +5,13 @@ All notable changes to this package are documented here. The format is based on
 semver from 0.3.0 onwards (the public surface is everything exported from
 `dist/index.d.ts`).
 
+## 0.15.3 — 2026-12-06
+
+- README: the public reseller OpenAPI lists all 18 pool-key routes as served on 6 December 2026; only
+  `analytics/pak-usage` is still missing from it (the route check reports 1 route, down from 19), and its LLM companion
+  does not list the pool-key routes yet. No code change. This is also the first npm release of the 0.15.2 changes
+  (0.15.2 was tagged on GitHub but not published).
+
 ## 0.15.2 — 2026-12-05
 
 - `allowedCountries` and `allowedTiers` on `PoolAccessKey` and on the `create` / `update` inputs (live on the
