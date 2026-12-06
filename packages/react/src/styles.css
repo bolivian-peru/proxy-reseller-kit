@@ -334,8 +334,8 @@
 }
 
 /* Stock depth — the country picker's decision-grade signal. Semantic colours,
-   deliberately NOT brandable: "this country is low" must not be repainted by
-   a reseller's accent. */
+   deliberately NOT brandable: "on request" must not be repainted by a
+   reseller's accent. */
 .psx-spawner-depth {
   display: inline-flex;
   align-items: center;

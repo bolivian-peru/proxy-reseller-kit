@@ -288,19 +288,21 @@ const TTL_PRESETS: { value: number; label: string }[] = [
  * How much routable stock a country has for the selected pool.
  *
  * Thresholds differ per pool because the pools differ: 15 carrier modems is a
- * genuinely well-stocked country, while 15 peers is low — peers churn. Same
- * bands as the `client.proxies.sx` country picker, so a reseller's customer
- * sees the same verdict our own customers see.
+ * well-stocked country, while peers churn, so a peer country needs 50 for the
+ * top band. Same bands and labels as the `client.proxies.sx` country picker
+ * (Strong stock / Available / On request), so a reseller's customer sees the
+ * same verdict our own customers see. The `'thin'` value is kept for
+ * compatibility; it is shown as "On request", like `'none'`.
  *
  * @public
  */
 export type StockDepth = 'strong' | 'limited' | 'thin' | 'none';
 
 const DEPTH_LABELS: Record<StockDepth, string> = {
-  strong: 'Strong',
-  limited: 'Limited',
-  thin: 'Low',
-  none: 'None',
+  strong: 'Strong stock',
+  limited: 'Available',
+  thin: 'On request',
+  none: 'On request',
 };
 
 export function stockDepthFor(routable: number, pool: Pool): StockDepth {
@@ -814,22 +816,18 @@ export function PoolSessionSpawner(props: PoolSessionSpawnerProps): JSX.Element 
                 <span className="psx-spawner-depth-count">{routable}</span>
                 <span>routable in {countryName(country)} now · {DEPTH_LABELS[depth]}</span>
               </span>
-              {depth === 'none' && (
-                <span className="psx-spawner-hint psx-spawner-hint-danger">
-                  No routable endpoints here right now. These URLs would come back
-                  502 <code>E_NO_STOCK_COUNTRY</code> — pick another country, or switch pool.
-                </span>
-              )}
-              {(depth === 'thin' || depth === 'limited') && (
+              {(depth === 'none' || depth === 'thin') && (
                 <span className="psx-spawner-hint psx-spawner-hint-warn">
-                  Low depth: the gateway may reuse the same few exits, and there is
-                  little to fail over to if one drops. A country marked Strong is steadier.
+                  On request: ask for the countries and volume you need and devices are
+                  brought online for the order.
+                  {depth === 'none' && (
+                    <> Until then these URLs return 502 <code>E_NO_STOCK_COUNTRY</code>.</>
+                  )}
                 </span>
               )}
               <span className="psx-spawner-legend">
-                Stock depth for the selected pool — Strong: deep, failover has room ·
-                Limited: few spares · Low: little to fall back on. Counts are live
-                routable endpoints, never IPs.
+                Live stock for the selected pool. Green: strong stock, amber: available,
+                red: on request. Counts are live routable endpoints, never IPs.
               </span>
             </>
           )}
@@ -992,8 +990,8 @@ export function PoolSessionSpawner(props: PoolSessionSpawnerProps): JSX.Element 
             </span>
             <span className="psx-spawner-hint">
               Only pin to endpoints with a proven IP-stability score, and weight
-              stability above load when choosing. Fewer endpoints qualify, so
-              expect thinner stock — worth it when the IP has to hold.
+              stability above load when choosing. Fewer endpoints qualify; worth it
+              when the IP has to hold.
             </span>
           </label>
         )}
